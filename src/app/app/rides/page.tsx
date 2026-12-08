@@ -1,13 +1,100 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
-import { CarFront, Clock3, MapPin } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { CarFront, History, Inbox } from 'lucide-react';
+import { RideRequestItem } from '@/components/rides/RideRequestItem';
+import { isRequestActive } from '@/components/rides/StatusBadge';
+import { buttonVariants } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { useConfirm } from '@/components/ui/dialog';
+import { EmptyState } from '@/components/ui/empty-state';
+import { PageHeader } from '@/components/ui/page-header';
+import { Tabs } from '@/components/ui/tabs';
+import { useAction } from '@/hooks/useAction';
 import { useSession } from '@/providers/SessionProvider';
-import { acceptRideRequest, rejectRideRequest } from '@/lib/firebase/requests';
+import type { RideRequest } from '@/types/ride';
 
-export default function RidesPage(){const{profile,requests,confirmRequest,cancelRequest,myActiveRequest}=useSession();const[error,setError]=useState('');const[busy,setBusy]=useState('');const mine=requests.filter(request=>profile&&(profile.role==='passenger'?request.passengerId===profile.uid:request.driverId===profile.uid||request.status==='open')).sort((a,b)=>b.createdAt-a.createdAt);async function action(id:string,run:()=>unknown|Promise<unknown>){setError('');setBusy(id);try{await run();}catch(cause){setError(cause instanceof Error?cause.message:'Could not update the ride.');}finally{setBusy('');}}
-  return <><div className="page-heading"><div><p className="page-kicker">Ride history</p><h1>Ride requests</h1><p>Track requests, confirmations and completed ride plans.</p></div><span className="status-pill">{mine.length} rides</span></div>{error&&<p className="error-text" role="alert">{error}</p>}{myActiveRequest&&<section className="surface-card active-ride-card"><div className="surface-card-header"><h2>Active ride</h2><span className={`status-pill status-${myActiveRequest.status}`}>{myActiveRequest.status.replaceAll('_',' ')}</span></div><p>{myActiveRequest.pickup.name} → {myActiveRequest.dropoff.name}</p>{myActiveRequest.status==='accepted_by_driver'&&profile?.role==='passenger'&&<button className="primary-small" disabled={Boolean(busy)} onClick={()=>void action(myActiveRequest.id,()=>confirmRequest(myActiveRequest.id))}>Confirm ride</button>}{myActiveRequest.status==='confirmed'&&<Link className="secondary-button" href={`/app/chat/${myActiveRequest.id}`}>Open conversation</Link>}</section>}
-    <section className="surface-card"><div className="surface-card-header"><h2>{profile?.role==='driver'?'Passenger requests':'Your requests'}</h2><CarFront size={18} color="#2dd4bf"/></div>{mine.length===0?<div className="empty-state"><MapPin size={22}/><strong>No ride requests yet</strong><p>New requests will appear here when they are posted.</p><Link className="text-button" href="/app">Back to home</Link></div>:<div className="item-list">{mine.map(request=><article className="data-row" key={request.id}><div className="data-row-main"><strong>{request.pickup.name} → {request.dropoff.name}</strong><small>{profile?.role==='driver'?`Passenger: ${request.passengerName}`:`Driver: ${request.driverName||'Not assigned'}`} · {request.currency}{request.fare} · {new Date(request.createdAt).toLocaleString()}</small><span className={`status-pill status-${request.status}`}>{request.status.replaceAll('_',' ')}</span></div><div className="data-row-actions">{profile?.role==='driver'&&request.status==='open'&&<><button className="secondary-button" disabled={Boolean(busy)} onClick={()=>void action(request.id,()=>rejectRideRequest(request.id))}>Decline</button><button className="primary-small" disabled={Boolean(busy)} onClick={()=>void action(request.id,()=>acceptRideRequest(request.id,profile))}>Accept</button></>}{profile?.role==='passenger'&&request.status==='accepted_by_driver'&&<button className="primary-small" disabled={Boolean(busy)} onClick={()=>void action(request.id,()=>confirmRequest(request.id))}>Confirm</button>}{request.status==='confirmed'&&<Link className="secondary-button" href={`/app/chat/${request.id}`}>Chat</Link>}{['open','accepted_by_driver','confirmed'].includes(request.status)&&<button className="secondary-button danger-button" disabled={Boolean(busy)} onClick={()=>{if(window.confirm('Cancel this ride request?'))void action(request.id,()=>cancelRequest(request.id));}}><Clock3 size={14}/> Cancel</button>}</div></article>)}</div>}</section>
-  </>;
+type View = 'active' | 'history';
+
+export default function RidesPage() {
+  const { profile, requests, acceptRequest, rejectRequest, confirmRequest, cancelRequest } = useSession();
+  const confirm = useConfirm();
+  const { busy, run } = useAction();
+  const [view, setView] = useState<View>('active');
+  const [now] = useState(() => Date.now());
+  const driver = profile?.role === 'driver';
+
+  const { active, history } = useMemo(() => {
+    if (!profile) return { active: [] as RideRequest[], history: [] as RideRequest[] };
+    // Drivers see their own assignments plus every open request they could accept.
+    const mine = requests
+      .filter((request) => (driver ? request.driverId === profile.uid || request.status === 'open' : request.passengerId === profile.uid))
+      .sort((a, b) => b.createdAt - a.createdAt);
+    return { active: mine.filter((request) => isRequestActive(request.status)), history: mine.filter((request) => !isRequestActive(request.status)) };
+  }, [profile, requests, driver]);
+
+  const rows = view === 'active' ? active : history;
+
+  async function decline(request: RideRequest) {
+    const ok = await confirm({ title: 'Decline this ride request?', description: `${request.passengerName}’s request will be closed for all drivers, and they’ll need to post a new one.`, confirmLabel: 'Decline request', tone: 'danger' });
+    if (ok) await run(`decline:${request.id}`, () => rejectRequest(request.id), { success: 'Request declined' });
+  }
+
+  async function cancel(request: RideRequest) {
+    const ok = await confirm({ title: 'Cancel this ride?', description: request.status === 'confirmed' ? 'This ride is confirmed. Cancelling closes it for both of you; let the other person know in chat first.' : 'The request will be closed. You can post a new one anytime.', confirmLabel: 'Cancel ride', cancelLabel: 'Keep ride', tone: 'danger' });
+    if (ok) await run(`cancel:${request.id}`, () => cancelRequest(request.id), { success: 'Ride cancelled' });
+  }
+
+  if (!profile) return null;
+
+  return (
+    <>
+      <PageHeader
+        title="Ride requests"
+        description={driver ? 'Open requests from passengers, and the rides you’ve accepted.' : 'Your one-off ride requests, from posting through confirmation.'}
+        actions={!driver && <Link href="/app#request-ride" className={buttonVariants({ variant: 'primary' })}><CarFront /> Request a ride</Link>}
+      />
+
+      <Tabs
+        idPrefix="rides"
+        label="Filter ride requests"
+        value={view}
+        onChange={setView}
+        options={[{ value: 'active', label: 'Active', count: active.length }, { value: 'history', label: 'History', count: history.length }]}
+        className="mb-4"
+      />
+
+      <Card id="rides-panel" role="tabpanel" aria-labelledby={`rides-tab-${view}`}>
+        {rows.length === 0 ? (
+          view === 'active' ? (
+            <EmptyState
+              icon={<Inbox />}
+              title={driver ? 'No open requests right now' : 'No active rides'}
+              description={driver ? 'Passenger requests show up here the moment they’re posted.' : 'Post a ride request from your dashboard and track it here.'}
+              action={!driver && <Link href="/app#request-ride" className={buttonVariants({ variant: 'primary', size: 'sm' })}>Request a ride</Link>}
+            />
+          ) : (
+            <EmptyState icon={<History />} title="No past rides yet" description="Completed, declined and cancelled requests will be listed here." />
+          )
+        ) : (
+          <ul className="divide-y divide-line">
+            {rows.map((request) => (
+              <RideRequestItem
+                key={request.id}
+                request={request}
+                role={profile.role}
+                busy={busy}
+                now={now}
+                onAccept={driver ? (item) => void run(`accept:${item.id}`, () => acceptRequest(item.id), { success: 'Ride accepted', successDetail: 'Chat opens once the passenger confirms.' }) : undefined}
+                onDecline={driver ? (item) => void decline(item) : undefined}
+                onConfirm={!driver ? (item) => void run(`confirm:${item.id}`, () => confirmRequest(item.id), { success: 'Ride confirmed', successDetail: 'Chat with your driver is now open.' }) : undefined}
+                onCancel={(item) => void cancel(item)}
+              />
+            ))}
+          </ul>
+        )}
+      </Card>
+    </>
+  );
 }

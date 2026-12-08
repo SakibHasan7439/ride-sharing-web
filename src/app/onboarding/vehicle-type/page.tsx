@@ -1,12 +1,26 @@
 'use client';
 
+import { CarFront, Motorbike } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { ChoiceCard, OnboardingStep } from '@/components/onboarding/OnboardingStep';
 import { useSession } from '@/providers/SessionProvider';
 import type { VehicleType } from '@/types/ride';
 
 export default function VehicleTypeOnboardingPage() {
   const { draft, updateDraft } = useSession();
   const router = useRouter();
-  function choose(vehicleType: VehicleType) { updateDraft({ ...draft, vehicleType }); router.push('/onboarding/personal'); }
-  return <section className="onboarding-card"><p className="eyebrow">Step 2 of 3 · Driver</p><h1>Choose your ride type</h1><p className="auth-description">Pick the vehicle you’ll use for your Jatriya rides.</p><div className="role-grid"><button className="role-tile" onClick={() => choose('bike')}><span className="role-icon">◉</span><strong>Motorcycle</strong><small>Quick rides around the city</small></button><button className="role-tile" onClick={() => choose('car')}><span className="role-icon">▰</span><strong>Car</strong><small>Comfortable rides with more seats</small></button></div><button className="text-button" onClick={() => router.push('/onboarding/role')}>Back to role</button></section>;
+
+  function choose(vehicleType: VehicleType) {
+    updateDraft({ ...draft, vehicleType });
+    router.push('/onboarding/personal');
+  }
+
+  return (
+    <OnboardingStep step={2} total={4} flow="Driver setup" title="What will you drive?" description="Passengers see your vehicle type on every package you publish." back={{ href: '/onboarding/role', label: 'Change role' }}>
+      <div className="grid gap-3">
+        <ChoiceCard icon={<Motorbike />} title="Motorcycle" description="Quick trips around the city, usually one passenger seat." selected={draft.vehicleType === 'bike'} onClick={() => choose('bike')} />
+        <ChoiceCard icon={<CarFront />} title="Car" description="Comfortable commutes with room for more passengers." selected={draft.vehicleType === 'car'} onClick={() => choose('car')} />
+      </div>
+    </OnboardingStep>
+  );
 }

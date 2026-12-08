@@ -580,7 +580,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       .filter((u) => u.uid !== profile?.uid)
       .map(profileToNearbyRider)
       .filter((rider): rider is NearbyRider => rider != null)
-      .sort((a, b) => a.etaMinutes - b.etaMinutes);
+      // No live location exists, so order by stored reputation instead of a fabricated ETA.
+      .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.trips - a.trips);
   }, [users, profile?.uid]);
 
   const myActiveRequest = useMemo(() => {

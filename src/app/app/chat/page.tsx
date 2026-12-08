@@ -1,10 +1,29 @@
 'use client';
 
-import Link from 'next/link';
-import { useMemo } from 'react';
-import { MessageCircle } from 'lucide-react';
-import { useSession } from '@/providers/SessionProvider';
+import { useState } from 'react';
+import { MessagesSquare } from 'lucide-react';
+import { ConversationList } from '@/components/chat/ConversationList';
+import { Card } from '@/components/ui/card';
+import { PageHeader } from '@/components/ui/page-header';
+import { useConversations } from '@/hooks/useConversations';
 
-export default function ChatsPage(){const{profile,seatRequests,requests,messages}=useSession();const conversations=useMemo(()=>{if(!profile)return[];const rows:Array<{id:string;peer:string;route:string;last:string;time:number;kind:string}>=[];for(const seat of seatRequests){if(seat.status!=='confirmed'||(profile.role==='driver'?seat.riderId!==profile.uid:seat.passengerId!==profile.uid))continue;const latest=messages.filter(m=>m.requestId===seat.id).sort((a,b)=>b.createdAt-a.createdAt)[0];rows.push({id:seat.id,peer:profile.role==='driver'?seat.passengerName:seat.riderName,route:`${seat.fromLabel} → ${seat.toLabel}`,last:latest?.text||'Trip confirmed — say hello',time:latest?.createdAt||seat.createdAt,kind:'package'});}for(const request of requests){if(request.status!=='confirmed'||(request.passengerId!==profile.uid&&request.driverId!==profile.uid))continue;const latest=messages.filter(m=>m.requestId===request.id).sort((a,b)=>b.createdAt-a.createdAt)[0];rows.push({id:request.id,peer:profile.role==='driver'?request.passengerName:request.driverName||'Rider',route:`${request.pickup.name} → ${request.dropoff.name}`,last:latest?.text||'Trip confirmed — say hello',time:latest?.createdAt||request.createdAt,kind:'ride'});}return rows.sort((a,b)=>b.time-a.time);},[profile,seatRequests,requests,messages]);
-  return <><div className="page-heading"><div><p className="page-kicker">Coordinate your pickup</p><h1>Messages</h1><p>Chats open after a ride or package ask is confirmed.</p></div><span className="status-pill">{conversations.length} conversations</span></div><section className="surface-card">{conversations.length===0?<div className="empty-state"><MessageCircle size={24}/><strong>No conversations yet</strong><p>Confirmed rides show up here so you can coordinate pickup.</p><Link className="text-button" href="/app">Back to home</Link></div>:<div className="item-list">{conversations.map(item=><Link className="data-row conversation-row" key={`${item.kind}-${item.id}`} href={`/app/chat/${item.id}`}><span className="conversation-avatar">{item.peer.slice(0,1).toUpperCase()}</span><span className="data-row-main"><strong>{item.peer}<span className="conversation-time">{new Date(item.time).toLocaleString()}</span></strong><small>{item.route}</small><small>{item.last}</small></span></Link>)}</div>}</section></>;
+export default function ChatsPage() {
+  const { conversations } = useConversations();
+  const [now] = useState(() => Date.now());
+  return (
+    <>
+      <PageHeader title="Messages" description="Chats open after a ride or package seat is confirmed. Unread counts are tracked on this device." />
+      <div className="grid gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
+        <Card className="overflow-hidden">
+          <ConversationList conversations={conversations} now={now} />
+        </Card>
+        <Card className="hidden min-h-[420px] place-items-center lg:grid">
+          <div className="text-center">
+            <MessagesSquare className="mx-auto size-6 text-fg-subtle" aria-hidden="true" />
+            <p className="mt-3 text-sm text-fg-muted">{conversations.length ? 'Select a conversation to read and reply.' : 'Your conversations will appear here.'}</p>
+          </div>
+        </Card>
+      </div>
+    </>
+  );
 }

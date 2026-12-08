@@ -1,15 +1,18 @@
 'use client';
 
 export type LatLng = { lat: number; lng: number };
+export type GoogleBounds = { extend: (point: LatLng) => void };
 export type GoogleMapObject = {
   setCenter: (center: LatLng) => void;
   setZoom: (zoom: number) => void;
+  fitBounds: (bounds: GoogleBounds, padding?: number) => void;
 };
 export type GoogleOverlay = { setMap: (map: GoogleMapObject | null) => void };
 export type MapsNamespace = {
   Map: new (element: HTMLElement, options: Record<string, unknown>) => GoogleMapObject;
   Polyline: new (options: Record<string, unknown>) => GoogleOverlay;
   Circle: new (options: Record<string, unknown>) => GoogleOverlay;
+  LatLngBounds: new () => GoogleBounds;
   importLibrary: (name: string) => Promise<unknown>;
   Route?: {
     computeRoutes: (options: Record<string, unknown>) => Promise<{

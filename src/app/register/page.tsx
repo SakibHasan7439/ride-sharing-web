@@ -1,62 +1,113 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { ArrowRight, CarFront, UserRound } from 'lucide-react';
 import { AuthLayout } from '@/components/auth/AuthLayout';
-import { useAuth } from '@/providers/AuthProvider';
+import { PasswordChecklist } from '@/components/auth/PasswordChecklist';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Field, Input, fieldAria } from '@/components/ui/field';
+import { PasswordInput } from '@/components/ui/password-input';
 import { firebaseErrorMessage } from '@/lib/firebase/errors';
+import { cn } from '@/lib/utils';
+import { emailField, fullNameField, newPasswordField } from '@/lib/validation';
+import { useAuth } from '@/providers/AuthProvider';
+import { useSession } from '@/providers/SessionProvider';
 import { registerWithEmail } from '@/services/auth';
-import type { UserRole } from '@/services/users';
+
+const schema = z
+  .object({
+    fullName: fullNameField,
+    email: emailField,
+    role: z.enum(['passenger', 'driver'], { error: 'Choose passenger or driver.' }),
+    password: newPasswordField,
+    confirmPassword: z.string().min(1, 'Confirm your password.'),
+  })
+  .refine((values) => values.password === values.confirmPassword, { path: ['confirmPassword'], message: 'Passwords do not match.' });
+type Input = z.input<typeof schema>;
+type Values = z.output<typeof schema>;
+
+const roles = [
+  { value: 'passenger', title: 'Passenger', body: 'Find a ride or a weekly package', icon: UserRound },
+  { value: 'driver', title: 'Driver', body: 'Offer seats on trips you drive', icon: CarFront },
+] as const;
 
 export default function RegisterPage() {
   const { user, isReady } = useAuth();
+  const { updateDraft } = useSession();
   const router = useRouter();
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [role, setRole] = useState<UserRole | ''>('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const { register, handleSubmit, control, formState: { errors, isSubmitting } } = useForm<Input, unknown, Values>({
+    resolver: zodResolver(schema),
+    defaultValues: { fullName: '', email: '', password: '', confirmPassword: '' },
+  });
+  const password = useWatch({ control, name: 'password' }) ?? '';
+  const role = useWatch({ control, name: 'role' });
 
-  useEffect(() => { if (isReady && user) router.replace('/app'); }, [isReady, user, router]);
+  // Already signed in → leave. Skipped mid-submit: Firebase reports the new user before the
+  // onboarding draft is saved, and submit() navigates itself once it is.
+  useEffect(() => {
+    if (isReady && user && !isSubmitting) router.replace('/app');
+  }, [isReady, user, isSubmitting, router]);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function submit(values: Values) {
     setError(null);
-    const cleanName = fullName.trim();
-    if (cleanName.length < 2 || cleanName.length > 80) return setError('Enter your full name (2 to 80 characters).');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('Enter a valid email address.');
-    if (!role) return setError('Pick passenger or driver before creating an account.');
-    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) return setError('Use at least 8 characters, including a letter and a number.');
-    if (password !== confirmPassword) return setError('Passwords do not match.');
-    setSubmitting(true);
     try {
-      const result = await registerWithEmail(email, password, { fullName: cleanName, role });
+      const result = await registerWithEmail(values.email, values.password, { fullName: values.fullName, role: values.role });
       sessionStorage.setItem('jatriya:draft-saved', String(result.draftSaved));
+      // The session may have loaded the (still empty) remote draft while the account was being
+      // created; seed it so onboarding opens with the chosen role and name.
+      updateDraft({ role: values.role, fullName: values.fullName.trim() });
       router.replace('/app');
-    } catch (cause) { setError(firebaseErrorMessage(cause, 'Could not create your account.')); }
-    finally { setSubmitting(false); }
+    } catch (cause) {
+      setError(firebaseErrorMessage(cause, 'Could not create your account.'));
+    }
   }
 
-  return <AuthLayout title="Create your account" description="A few details to get your Jatriya journey started." footer={<>Already have an account? <Link href="/login">Log in</Link></>}>
-    {error && <p className="error-text" role="alert">{error}</p>}
-    <form className="auth-form" onSubmit={submit} noValidate>
-      <label className="field-label" htmlFor="fullName">Full name</label>
-      <input id="fullName" name="name" autoComplete="name" autoFocus required minLength={2} maxLength={80} value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="Your full name" />
-      <label className="field-label" htmlFor="email">Email address</label>
-      <input id="email" name="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" />
-      <fieldset className="role-picker"><legend className="field-label">I’m joining as</legend>
-        <label className={`role-option ${role === 'passenger' ? 'selected' : ''}`}><input type="radio" name="role" value="passenger" checked={role === 'passenger'} onChange={() => setRole('passenger')} /><span><strong>Passenger</strong><small>Find a ride</small></span></label>
-        <label className={`role-option ${role === 'driver' ? 'selected' : ''}`}><input type="radio" name="role" value="driver" checked={role === 'driver'} onChange={() => setRole('driver')} /><span><strong>Driver</strong><small>Offer a ride</small></span></label>
-      </fieldset>
-      <label className="field-label" htmlFor="password">Password</label>
-      <input id="password" name="password" type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" />
-      <label className="field-label" htmlFor="confirmPassword">Confirm password</label>
-      <input id="confirmPassword" name="confirmPassword" type="password" autoComplete="new-password" required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Enter it again" />
-      <button className="primary-button" type="submit" disabled={submitting}>{submitting ? 'Creating account…' : 'Create account'}<span aria-hidden="true">→</span></button>
-      <p className="legal-copy">By continuing you agree to Jatriya Terms &amp; Privacy.</p>
-    </form>
-  </AuthLayout>;
+  return (
+    <AuthLayout title="Create your account" description="It takes about two minutes. You’ll add contact details next." footer={<>Already have an account? <Link className="font-medium text-accent hover:underline" href="/login">Log in</Link></>}>
+      {error && <Alert tone="error" className="mb-5">{error}</Alert>}
+      <form className="grid gap-4" onSubmit={handleSubmit(submit, (invalid) => {
+        // RHF can't focus a radio group; move focus to the first role option so keyboard and screen reader users land on the first error.
+        if (invalid.role) document.querySelector<HTMLInputElement>('input[name="role"]')?.focus();
+      })} noValidate>
+        <fieldset className="grid gap-1.5">
+          <legend className="mb-1.5 text-[13px] font-medium">I’m joining as</legend>
+          <div className="grid grid-cols-2 gap-2.5">
+            {roles.map(({ value, title, body, icon: Icon }) => (
+              <label key={value} className={cn('relative flex cursor-pointer flex-col gap-2 rounded-xl border bg-surface p-3.5 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent', role === value ? 'border-accent/60 bg-accent/[0.06]' : 'border-line-strong hover:border-fg-subtle/50')}>
+                <input type="radio" value={value} className="sr-only" aria-describedby={errors.role ? 'role-error' : undefined} {...register('role')} />
+                <Icon className={cn('size-[18px]', role === value ? 'text-accent' : 'text-fg-muted')} aria-hidden="true" />
+                <span className="text-sm font-medium">{title}</span>
+                <span className="text-xs leading-snug text-fg-muted">{body}</span>
+              </label>
+            ))}
+          </div>
+          {errors.role && <p id="role-error" className="text-xs text-danger" role="alert">{errors.role.message}</p>}
+        </fieldset>
+        <Field label="Full name" htmlFor="fullName" error={errors.fullName?.message}>
+          <Input {...fieldAria('fullName', errors.fullName?.message)} autoComplete="name" placeholder="Your full name" {...register('fullName')} />
+        </Field>
+        <Field label="Email address" htmlFor="email" error={errors.email?.message}>
+          <Input {...fieldAria('email', errors.email?.message)} type="email" autoComplete="email" placeholder="you@example.com" {...register('email')} />
+        </Field>
+        <Field label="Password" htmlFor="password" error={errors.password?.message}>
+          <PasswordInput {...fieldAria('password', errors.password?.message)} autoComplete="new-password" placeholder="Create a password" {...register('password')} />
+          <PasswordChecklist value={password} />
+        </Field>
+        <Field label="Confirm password" htmlFor="confirmPassword" error={errors.confirmPassword?.message}>
+          <PasswordInput {...fieldAria('confirmPassword', errors.confirmPassword?.message)} autoComplete="new-password" placeholder="Enter it again" {...register('confirmPassword')} />
+        </Field>
+        <Button type="submit" variant="primary" size="lg" block loading={isSubmitting} className="mt-2">
+          {isSubmitting ? 'Creating account…' : <>Create account <ArrowRight /></>}
+        </Button>
+        <p className="text-center text-xs leading-relaxed text-fg-subtle">By creating an account you agree to the Jatriya Terms and Privacy Policy.</p>
+      </form>
+    </AuthLayout>
+  );
 }
