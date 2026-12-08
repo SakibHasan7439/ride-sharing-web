@@ -71,18 +71,21 @@ export type OnboardingDraft = {
   vehicle?: Partial<VehicleInfo>;
 };
 
-/** Nearby driver card shown to passengers on Home. */
+/**
+ * Driver card shown to passengers on Home. Optional fields are only present
+ * when stored on the profile; the web app never invents ratings or ETAs.
+ */
 export type NearbyRider = {
   id: string;
   fullName: string;
-  rating: number;
+  rating?: number;
   trips: number;
   vehicleType: VehicleType;
   vehicle: VehicleInfo;
-  etaMinutes: number;
-  fare: number;
-  currency: string;
-  distanceKm: number;
+  etaMinutes?: number;
+  fare?: number;
+  currency?: string;
+  distanceKm?: number;
 };
 
 /** Public profile another user can open (rider or passenger). */
@@ -90,11 +93,11 @@ export type PublicUserProfile = {
   id: string;
   role: UserRole;
   fullName: string;
-  rating: number;
+  rating?: number;
   trips: number;
   phone?: string;
   bio?: string;
-  memberSince: string;
+  memberSince?: string;
   vehicleType?: VehicleType;
   vehicle?: VehicleInfo;
   etaMinutes?: number;

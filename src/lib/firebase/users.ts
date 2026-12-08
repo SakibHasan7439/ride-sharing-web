@@ -56,7 +56,10 @@ export async function updateUserProfile(
   uid: string,
   patch: Partial<UserProfile>,
 ): Promise<void> {
-  await update(userRef(uid), patch);
+  // RTDB rejects `undefined` inside update(); `null` removes the field instead
+  // (e.g. clearing an optional bio).
+  const values = Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, value === undefined ? null : value]));
+  await update(userRef(uid), values);
 }
 
 export function subscribeUserProfile(
@@ -130,14 +133,14 @@ export function profileToNearbyRider(profile: UserProfile): NearbyRider | null {
   return {
     id: profile.uid,
     fullName: profile.fullName,
-    rating: profile.rating ?? 4.8,
+    rating: profile.rating,
     trips: profile.trips ?? 0,
     vehicleType: profile.vehicleType,
     vehicle: profile.vehicle,
-    etaMinutes: profile.etaMinutes ?? 6,
-    fare: profile.fare ?? 300,
-    currency: profile.currency ?? '৳',
-    distanceKm: profile.distanceKm ?? 1.5,
+    etaMinutes: profile.etaMinutes,
+    fare: profile.fare,
+    currency: profile.currency,
+    distanceKm: profile.distanceKm,
   };
 }
 
@@ -148,11 +151,11 @@ export function profileToPublicProfile(
     id: profile.uid,
     role: profile.role,
     fullName: profile.fullName,
-    rating: profile.rating ?? 4.8,
+    rating: profile.rating,
     trips: profile.trips ?? 0,
     phone: profile.phone,
     bio: profile.bio,
-    memberSince: profile.memberSince ?? '2024',
+    memberSince: profile.memberSince,
     vehicleType: profile.vehicleType,
     vehicle: profile.vehicle,
     etaMinutes: profile.etaMinutes,

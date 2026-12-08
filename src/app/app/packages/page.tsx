@@ -1,26 +1,272 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
-import { ArrowRight, Check, Clock3, Package, Plus, Search, X } from 'lucide-react';
-import { PlaceSearch } from '@/components/places/PlaceSearch';
+import { useState, type FormEvent } from 'react';
+import { ArrowRight, CalendarDays, Clock3, Inbox, MessagesSquare, Package, Pencil, Plus, Route, Search, Users } from 'lucide-react';
+import { SeatAskItem } from '@/components/packages/SeatAskItem';
 import { WeekdayPicker } from '@/components/packages/WeekdayPicker';
+import { PlaceSearch } from '@/components/places/PlaceSearch';
+import { RouteText } from '@/components/rides/RouteText';
+import { PackageStatusBadge, RequestStatusBadge } from '@/components/rides/StatusBadge';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Card, CardBody, CardHeader } from '@/components/ui/card';
+import { useConfirm } from '@/components/ui/dialog';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Field, Input } from '@/components/ui/field';
+import { PageHeader } from '@/components/ui/page-header';
+import { ListSkeleton } from '@/components/ui/skeleton';
+import { Tabs } from '@/components/ui/tabs';
+import { WEEKDAY_COMMUTE } from '@/constants/ride';
+import { useAction } from '@/hooks/useAction';
+import { useSeatAskActions } from '@/hooks/useSeatAskActions';
+import { formatClockDisplay, formatPricePerWeek, formatScheduleLine, formatWeekdays, packageLengthShortLabel, seatsLeftLabel } from '@/lib/packages/labels';
 import { useSession } from '@/providers/SessionProvider';
-import { formatPricePerWeek, formatScheduleLine, formatWeekdays } from '@/lib/packages/labels';
 import type { Place } from '@/types/geo';
-import type { Weekday } from '@/types/ride';
+import type { PackageMatch, RidePackage, Weekday } from '@/types/ride';
 
-export default function PackagesPage(){
-  const{profile,packages,myPackages,packagesReady,findARide,matchedPackages,myActiveSeatRequest,myPendingSeatAsk,myConfirmedSeatRequest,saveFindARide,clearNeed,askToJoin,acceptSeatAsk,rejectSeatAsk,confirmSeatAsk,cancelSeatAsk}=useSession();
-  const[from,setFrom]=useState<Place|null>(findARide?.from||null);const[to,setTo]=useState<Place|null>(findARide?.to||null);const[time,setTime]=useState(findARide?.leaveAround||'08:00');const[weekdays,setWeekdays]=useState<Weekday[]>(findARide?.weekdays||['mon','tue','wed','thu','fri']);const[editing,setEditing]=useState(!findARide);const[busy,setBusy]=useState('');const[error,setError]=useState('');
-  async function saveSearch(e:React.FormEvent){e.preventDefault();setError('');if(!from||!to)return setError('Choose both ends of your commute.');if(from.id===to.id)return setError('Choose two different places.');if(!weekdays.length)return setError('Select at least one day.');setBusy('search');try{await saveFindARide({from,to,leaveAround:time,weekdays});setEditing(false);}catch(cause){setError(cause instanceof Error?cause.message:'Could not save your commute.');}finally{setBusy('');}}
-  async function action(key:string,run:()=>Promise<unknown>){setError('');setBusy(key);try{await run();}catch(cause){setError(cause instanceof Error?cause.message:'Could not update the package request.');}finally{setBusy('');}}
-  const driver=profile?.role==='driver';
-  return <>
-    <div className="page-heading"><div><p className="page-kicker">Recurring rides</p><h1>{driver?'Your ride packages':'Find a package'}</h1><p>{driver?'Publish and manage your scheduled routes.':'Compare recurring rides for your route and weekdays.'}</p></div>{driver&&<Link className="primary-link" href="/app/packages/new"><Plus size={17}/> New package</Link>}</div>
-    {error&&<p className="error-text" role="alert">{error}</p>}
-    {driver?<div className="content-grid"><div className="stack"><section className="surface-card"><h2>Join requests</h2>{!myActiveSeatRequest&&!myPendingSeatAsk&&!myConfirmedSeatRequest&&<div className="empty-state"><strong>No active passenger requests</strong><p>New asks for your packages will appear here.</p></div>}{myPendingSeatAsk&&<article className="data-row"><span className="data-row-main"><strong>{myPendingSeatAsk.passengerName} wants to join</strong><small>{myPendingSeatAsk.fromLabel} → {myPendingSeatAsk.toLabel} · {myPendingSeatAsk.currency}{myPendingSeatAsk.pricePerWeek}/week</small></span><div className="data-row-actions"><button className="secondary-button" disabled={Boolean(busy)} onClick={()=>void action(myPendingSeatAsk.id,()=>rejectSeatAsk(myPendingSeatAsk.id))}><X size={15}/> Decline</button><button className="primary-small" disabled={Boolean(busy)} onClick={()=>void action(myPendingSeatAsk.id,()=>acceptSeatAsk(myPendingSeatAsk.id))}><Check size={15}/> Accept</button></div></article>}{myConfirmedSeatRequest&&<article className="data-row"><span className="data-row-main"><strong>Confirmed ride with {myConfirmedSeatRequest.passengerName}</strong><small>{myConfirmedSeatRequest.fromLabel} → {myConfirmedSeatRequest.toLabel}</small></span><Link href={`/app/chat/${myConfirmedSeatRequest.id}`} className="secondary-button">Open chat</Link></article>}</section><section className="surface-card"><div className="surface-card-header"><h2>Your packages</h2><span className="status-pill">{myPackages.length}</span></div>{!packagesReady?<p className="subtle">Loading packages…</p>:myPackages.length===0?<div className="empty-state"><strong>No packages yet</strong><p>Post a route and offer spare seats to passengers.</p><Link className="text-button" href="/app/packages/new">Create a package <ArrowRight size={15}/></Link></div>:<div className="item-list">{myPackages.map(pkg=><Link className="data-row" href={`/app/packages/${pkg.id}`} key={pkg.id}><span className="data-row-main"><strong>{pkg.from.name} → {pkg.to.name}</strong><small>{formatScheduleLine(pkg)} · {formatWeekdays(pkg.weekdays)} · {formatPricePerWeek(pkg.pricePerWeek,pkg.currency)}</small></span><span className={`status-pill status-${pkg.status}`}>{pkg.status}</span></Link>)}</div>}</section></div><div className="stack"><section className="surface-card"><h2>Package status</h2><p>Pause or end packages from their detail page. Ending or pausing rejects open asks and releases reserved seats, using the existing ride rules.</p></section><section className="surface-card"><h2>Current availability</h2><p>{packages.filter(p=>p.riderId===profile?.uid&&p.status==='live').length} live packages · {packages.filter(p=>p.riderId===profile?.uid&&p.status==='paused').length} paused</p></section></div></div>:<div className="content-grid"><div className="stack"><section className="surface-card"><div className="surface-card-header"><h2>Your commute</h2>{findARide&&!editing&&<button className="text-button" onClick={()=>setEditing(true)}>Edit</button>}</div>{editing||!findARide?<form className="form-grid" onSubmit={saveSearch}><div className="form-field full"><PlaceSearch label="From" value={from} onChange={setFrom}/></div><div className="form-field full"><PlaceSearch label="To" value={to} onChange={setTo}/></div><div className="form-field"><label htmlFor="leaveAround">Leave around</label><input id="leaveAround" className="web-select" type="time" value={time} onChange={e=>setTime(e.target.value)}/></div><div className="form-field full"><label className="field-label">Days of the week</label><WeekdayPicker value={weekdays} onChange={setWeekdays}/></div><div className="form-field full"><button className="primary-button" disabled={busy==='search'}>{busy==='search'?'Searching…':'Find matching packages'}<Search size={16}/></button></div></form>:<div className="data-row"><span className="data-row-main"><strong>{findARide.from.name} → {findARide.to.name}</strong><small>{findARide.leaveAround} · {formatWeekdays(findARide.weekdays)}</small></span><button className="text-button" onClick={()=>void action('clear',clearNeed)}>Clear <X size={14}/></button></div>}</section>
-      <section className="surface-card"><div className="surface-card-header"><h2>Matches</h2><span className="status-pill">{matchedPackages.length}</span></div>{!packagesReady?<p className="subtle">Loading available rides…</p>:matchedPackages.length===0?<div className="empty-state"><Package size={23}/><strong>No packages match yet</strong><p>Try a wider time, another day, or check back soon.</p></div>:<div className="item-list">{matchedPackages.map(match=><article className="data-row" key={match.pkg.id}><Link href={`/app/packages/${match.pkg.id}`} className="data-row-main"><strong>{match.pkg.from.name} → {match.pkg.to.name}</strong><small>{formatScheduleLine(match.pkg)} · {formatWeekdays(match.pkg.weekdays)} · {match.sharedDays} shared days</small><small>{formatPricePerWeek(match.pkg.pricePerWeek,match.pkg.currency)} · {match.pkg.seatsLeft} seats left · {match.pkg.riderName}</small></Link><div className="data-row-actions"><span className="status-pill">{match.score} · {match.tier}</span><Link href={`/app/packages/${match.pkg.id}`} className="secondary-button">Details</Link><button className="primary-small" disabled={Boolean(busy)||!match.pkg.seatsLeft||Boolean(myActiveSeatRequest)} onClick={()=>void action(match.pkg.id,()=>askToJoin(match.pkg.id))}>{busy===match.pkg.id?'Sending…':myActiveSeatRequest?'Ask pending':'Ask to join'}</button></div></article>)}</div>}</section>
-    </div><div className="stack"><section className="surface-card"><div className="surface-card-header"><h2>Your current ask</h2><Clock3 size={17} color="#2dd4bf"/></div>{!myActiveSeatRequest?<div className="empty-state"><strong>No package ask in progress</strong><p>You can keep one pending or confirmed ask at a time.</p></div>:<><p><strong>{myActiveSeatRequest.fromLabel} → {myActiveSeatRequest.toLabel}</strong></p><p>{myActiveSeatRequest.status.replaceAll('_',' ')} · {myActiveSeatRequest.riderName}</p><div className="button-row">{myActiveSeatRequest.status==='accepted_by_driver'&&<button className="primary-small" disabled={Boolean(busy)} onClick={()=>void action('confirm',()=>confirmSeatAsk(myActiveSeatRequest.id))}>Confirm seat</button>}{myActiveSeatRequest.status==='confirmed'&&<Link className="secondary-button" href={`/app/chat/${myActiveSeatRequest.id}`}>Open chat</Link>}<button className="secondary-button danger-button" disabled={Boolean(busy)} onClick={()=>void action('cancel',()=>cancelSeatAsk(myActiveSeatRequest.id))}>Cancel ask</button></div></>}</section><section className="surface-card"><h2>How matching works</h2><p>Packages are ranked by route overlap, shared weekdays, time difference, price and rider rating. A result is a suggestion; confirm details with the rider before planning.</p></section></div></div>}
-  </>;
+function SeatMeter({ pkg }: { pkg: RidePackage }) {
+  const filled = pkg.seats - pkg.seatsLeft;
+  return (
+    <span className="flex items-center gap-2 text-xs text-fg-muted">
+      <span className="flex gap-0.5" aria-hidden="true">
+        {Array.from({ length: pkg.seats }, (_, index) => <span key={index} className={index < filled ? 'h-1.5 w-3 rounded-full bg-accent' : 'h-1.5 w-3 rounded-full bg-line-strong'} />)}
+      </span>
+      <span className="tabular">{filled}/{pkg.seats} filled</span>
+    </span>
+  );
+}
+
+function DriverPackages({ now }: { now: number }) {
+  const { myPackages, packagesReady, pendingSeatRequests } = useSession();
+  const actions = useSeatAskActions();
+  const [filter, setFilter] = useState<'current' | 'ended'>('current');
+  const isEnded = (pkg: RidePackage) => pkg.status === 'ended' || (pkg.status === 'live' && pkg.endsAt < now);
+  const current = myPackages.filter((pkg) => !isEnded(pkg));
+  const ended = myPackages.filter(isEnded);
+  const rows = filter === 'current' ? current : ended;
+
+  return (
+    <div className="grid gap-6">
+      <Card>
+        <CardHeader icon={<Inbox />} title="Join requests" description="Passengers asking for a seat in your packages." action={pendingSeatRequests.length > 0 && <Badge tone="warning">{pendingSeatRequests.length} pending</Badge>} />
+        {pendingSeatRequests.length === 0 ? (
+          <EmptyState compact icon={<Users />} title="No pending requests" description="When a passenger asks to join, you can accept or decline here." />
+        ) : (
+          <ul className="mt-3 divide-y divide-line border-t border-line">
+            {pendingSeatRequests.map((ask) => <SeatAskItem key={ask.id} ask={ask} busy={actions.busy} now={now} onAccept={(item) => void actions.accept(item)} onDecline={(item) => void actions.decline(item)} onWithdraw={(item) => void actions.withdraw(item)} />)}
+          </ul>
+        )}
+      </Card>
+
+      <section aria-labelledby="my-packages-heading">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 id="my-packages-heading" className="text-[15px] font-semibold">Your packages</h2>
+          <Tabs idPrefix="pkgs" label="Filter packages" value={filter} onChange={setFilter} options={[{ value: 'current', label: 'Current', count: current.length }, { value: 'ended', label: 'Ended', count: ended.length }]} />
+        </div>
+        <Card id="pkgs-panel" role="tabpanel" aria-labelledby={`pkgs-tab-${filter}`}>
+          {!packagesReady ? (
+            <ListSkeleton rows={3} label="Loading packages" />
+          ) : rows.length === 0 ? (
+            filter === 'current' ? (
+              <EmptyState icon={<Package />} title="No active packages" description="Publish a route you drive regularly. Passengers on similar routes will see it in their matches." action={<Link href="/app/packages/new" className={buttonVariants({ variant: 'primary', size: 'sm' })}><Plus /> Create package</Link>} />
+            ) : (
+              <EmptyState icon={<Package />} title="No ended packages" description="Packages move here once they end or reach their end date." />
+            )
+          ) : (
+            <ul className="divide-y divide-line">
+              {rows.map((pkg) => (
+                <li key={pkg.id}>
+                  <Link href={`/app/packages/${pkg.id}`} className="grid gap-3 px-5 py-4 transition-colors hover:bg-surface-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                    <div className="min-w-0 space-y-1.5">
+                      <RouteText from={pkg.from.name} to={pkg.to.name} />
+                      <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted">
+                        <span className="inline-flex items-center gap-1"><Clock3 className="size-3" aria-hidden="true" />{formatScheduleLine(pkg)}</span>
+                        <span className="inline-flex items-center gap-1"><CalendarDays className="size-3" aria-hidden="true" />{formatWeekdays(pkg.weekdays)}</span>
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:justify-end">
+                      <SeatMeter pkg={pkg} />
+                      <span className="text-sm font-medium tabular">{formatPricePerWeek(pkg.pricePerWeek, pkg.currency)}</span>
+                      <PackageStatusBadge status={pkg.status} expired={pkg.status === 'live' && pkg.endsAt < now} />
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </section>
+    </div>
+  );
+}
+
+function MatchRow({ match, disabledReason, busy, onJoin }: { match: PackageMatch; disabledReason?: string; busy: boolean; onJoin: () => void }) {
+  const { pkg } = match;
+  const tone = match.tier === 'great' ? 'success' : match.tier === 'good' ? 'accent' : 'neutral';
+  return (
+    <li className="grid gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+      <div className="min-w-0 space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={`/app/packages/${pkg.id}`} className="min-w-0 hover:underline"><RouteText from={pkg.from.name} to={pkg.to.name} /></Link>
+          <Badge tone={tone} className="capitalize" title={match.reason}>{match.tier} match</Badge>
+        </div>
+        <p className="text-xs text-fg-muted">{pkg.riderName} · {formatScheduleLine(pkg)} · {packageLengthShortLabel(pkg.packageLength)}</p>
+        {match.factors.length > 0 && (
+          <ul className="flex flex-wrap gap-1.5" aria-label="Why it matches">
+            {match.factors.map((factor) => <li key={factor} className="rounded-md bg-surface-2 px-2 py-0.5 text-[11px] text-fg-muted">{factor}</li>)}
+          </ul>
+        )}
+      </div>
+      <div className="flex items-center gap-3 sm:flex-col sm:items-end">
+        <p className="text-sm font-semibold tabular">{formatPricePerWeek(pkg.pricePerWeek, pkg.currency)}</p>
+        <p className="text-xs text-fg-subtle">{seatsLeftLabel(pkg.seatsLeft, pkg.seats)}</p>
+        <div className="ml-auto flex gap-2 sm:ml-0">
+          <Link href={`/app/packages/${pkg.id}`} className={buttonVariants({ size: 'sm', variant: 'ghost' })}>Details</Link>
+          <Button size="sm" variant="primary" loading={busy} disabled={Boolean(disabledReason) || pkg.seatsLeft <= 0} title={disabledReason} onClick={onJoin}>Ask to join</Button>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function CommuteForm({ onDone }: { onDone: () => void }) {
+  const { findARide, saveFindARide } = useSession();
+  const { busy, run } = useAction();
+  const [from, setFrom] = useState<Place | null>(findARide?.from ?? null);
+  const [to, setTo] = useState<Place | null>(findARide?.to ?? null);
+  const [time, setTime] = useState(findARide?.leaveAround ?? '08:00');
+  const [weekdays, setWeekdays] = useState<Weekday[]>(findARide?.weekdays ?? WEEKDAY_COMMUTE);
+  const [errors, setErrors] = useState<{ from?: string; to?: string; days?: string }>({});
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const next: typeof errors = {};
+    if (!from) next.from = 'Choose where your commute starts.';
+    if (!to) next.to = 'Choose where you’re headed.';
+    if (from && to && from.id === to.id) next.to = 'Choose two different places.';
+    if (!weekdays.length) next.days = 'Select at least one day.';
+    setErrors(next);
+    if (Object.keys(next).length || !from || !to) return;
+    if (await run('save', () => saveFindARide({ from, to, leaveAround: time, weekdays }), { success: 'Commute saved', successDetail: 'Matches update automatically as drivers publish packages.' })) onDone();
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="grid gap-4 p-5">
+      <div className="grid gap-4 md:grid-cols-2">
+        <PlaceSearch label="From" value={from} onChange={setFrom} placeholder="Home, office, area…" error={errors.from} />
+        <PlaceSearch label="To" value={to} onChange={setTo} placeholder="Where do you go daily?" error={errors.to} />
+      </div>
+      <div className="grid gap-4 md:grid-cols-[160px_minmax(0,1fr)]">
+        <Field label="Leave around" htmlFor="leaveAround">
+          <Input id="leaveAround" type="time" value={time} onChange={(event) => setTime(event.target.value)} />
+        </Field>
+        <div className="grid content-start gap-1.5">
+          <p id="commute-days" className="text-[13px] font-medium">Days</p>
+          <WeekdayPicker value={weekdays} onChange={setWeekdays} labelledBy="commute-days" invalid={Boolean(errors.days)} />
+          {errors.days && <p className="text-xs text-danger" role="alert">{errors.days}</p>}
+        </div>
+      </div>
+      <div className="flex justify-end gap-2">
+        {findARide && <Button variant="ghost" onClick={onDone}>Cancel</Button>}
+        <Button type="submit" variant="primary" loading={busy === 'save'}><Search /> Find matches</Button>
+      </div>
+    </form>
+  );
+}
+
+function PassengerPackages() {
+  const { findARide, matchedPackages, packagesReady, myActiveSeatRequest, clearNeed } = useSession();
+  const actions = useSeatAskActions();
+  const confirm = useConfirm();
+  const { run } = useAction();
+  const [editing, setEditing] = useState(false);
+  const showForm = editing || !findARide;
+  const ask = myActiveSeatRequest;
+
+  async function clear() {
+    if (await confirm({ title: 'Clear your saved commute?', description: 'You’ll stop seeing matches until you set a new one.', confirmLabel: 'Clear commute', tone: 'danger' })) {
+      await run('clear', clearNeed, { success: 'Commute cleared' });
+    }
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid content-start gap-6">
+        <Card>
+          <CardHeader icon={<Route />} title="Your commute" description={showForm ? 'Tell us your regular trip. We’ll rank packages by route, days and time.' : undefined} action={!showForm && <Button size="sm" variant="ghost" onClick={() => setEditing(true)}><Pencil /> Edit</Button>} />
+          {showForm ? (
+            <CommuteForm onDone={() => setEditing(false)} />
+          ) : (
+            <CardBody className="flex flex-col gap-3 pt-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0 space-y-1">
+                <RouteText from={findARide.from.name} to={findARide.to.name} />
+                <p className="text-xs text-fg-muted">Leaves around {formatClockDisplay(findARide.leaveAround)} · {formatWeekdays(findARide.weekdays)}</p>
+              </div>
+              <Button size="sm" variant="ghost" className="self-start text-fg-subtle hover:text-danger sm:self-auto" onClick={() => void clear()}>Clear</Button>
+            </CardBody>
+          )}
+        </Card>
+
+        {findARide && (
+          <Card>
+            <CardHeader title="Matching packages" description="Ranked by route overlap, shared days, departure time, price and rating." action={packagesReady && <Badge>{matchedPackages.length}</Badge>} />
+            {!packagesReady ? (
+              <ListSkeleton rows={3} label="Finding matches" />
+            ) : matchedPackages.length === 0 ? (
+              <EmptyState icon={<Package />} title="No packages match yet" description="Try a different departure time or more days. New packages appear here automatically." action={<Button size="sm" onClick={() => setEditing(true)}>Adjust commute</Button>} />
+            ) : (
+              <ul className="mt-3 divide-y divide-line border-t border-line">
+                {matchedPackages.map((match) => (
+                  <MatchRow key={match.pkg.id} match={match} busy={actions.busy === `join:${match.pkg.id}`} disabledReason={ask ? 'You already have an active ask. Cancel it to ask another driver.' : undefined} onJoin={() => void actions.join(match.pkg.id, match.pkg.riderName)} />
+                ))}
+              </ul>
+            )}
+          </Card>
+        )}
+      </div>
+
+      <aside className="grid content-start gap-6">
+        <Card>
+          <CardHeader title="Your package ask" description="You can have one active ask at a time." />
+          {!ask ? (
+            <EmptyState compact icon={<Users />} title="No ask in progress" description="Ask to join a matching package to reserve a seat." />
+          ) : (
+            <CardBody className="grid gap-4 pt-4">
+              <div className="space-y-1.5">
+                <RequestStatusBadge status={ask.status} role="passenger" />
+                <RouteText from={ask.fromLabel} to={ask.toLabel} />
+                <p className="text-xs text-fg-muted">with {ask.riderName} · <span className="tabular">{formatPricePerWeek(ask.pricePerWeek, ask.currency)}</span></p>
+              </div>
+              <p className="text-[13px] leading-relaxed text-fg-muted">
+                {ask.status === 'open' ? 'Waiting for the driver to accept.' : ask.status === 'accepted_by_driver' ? 'The driver reserved a seat for you. Confirm to lock it in and open the chat.' : 'Your seat is confirmed. Coordinate pickup in chat.'}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {ask.status === 'accepted_by_driver' && <Button variant="primary" size="sm" loading={actions.busy === `confirm:${ask.id}`} disabled={Boolean(actions.busy)} onClick={() => void actions.confirmSeat(ask)}>Confirm seat</Button>}
+                {ask.status === 'confirmed' && <Link href={`/app/chat/${ask.id}`} className={buttonVariants({ size: 'sm', variant: 'primary' })}><MessagesSquare /> Open chat</Link>}
+                <Link href={`/app/packages/${ask.packageId}`} className={buttonVariants({ size: 'sm' })}>View package <ArrowRight /></Link>
+                <Button size="sm" variant="ghost" className="text-fg-subtle hover:text-danger" disabled={Boolean(actions.busy)} loading={actions.busy === `cancel:${ask.id}`} onClick={() => void actions.cancelAsk(ask)}>Cancel ask</Button>
+              </div>
+            </CardBody>
+          )}
+        </Card>
+      </aside>
+    </div>
+  );
+}
+
+export default function PackagesPage() {
+  const { profile } = useSession();
+  const [now] = useState(() => Date.now());
+  const driver = profile?.role === 'driver';
+  return (
+    <>
+      <PageHeader
+        title={driver ? 'Packages' : 'Find a package'}
+        description={driver ? 'Recurring routes you offer, and the passengers asking to join them.' : 'Weekly rides on your route with a fixed price and a reserved seat.'}
+        actions={driver && <Link className={buttonVariants({ variant: 'primary' })} href="/app/packages/new"><Plus /> New package</Link>}
+      />
+      {driver ? <DriverPackages now={now} /> : <PassengerPackages />}
+    </>
+  );
 }
