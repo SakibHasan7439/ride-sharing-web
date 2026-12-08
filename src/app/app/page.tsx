@@ -461,7 +461,7 @@ function PassengerHome() {
   );
 }
 
-function DriverHome({ now }: { now: number }) {
+function DriverHome({ now, viewerId }: { now: number; viewerId: string }) {
   const {
     openRequests,
     myPackages,
@@ -469,6 +469,7 @@ function DriverHome({ now }: { now: number }) {
     pendingSeatRequests,
     acceptRequest,
     rejectRequest,
+    respondToRequest,
   } = useSession();
   const confirm = useConfirm();
   const { busy, run } = useAction();
@@ -486,15 +487,29 @@ function DriverHome({ now }: { now: number }) {
 
   async function decline(request: RideRequest) {
     const ok = await confirm({
-      title: "Decline this ride request?",
-      description: `${request.passengerName}’s request will be closed for all drivers, and they’ll need to post a new one.`,
-      confirmLabel: "Decline request",
+      title: "Decline this confirmation request?",
+      description:
+        "The passenger can choose another interested rider after you decline.",
+      confirmLabel: "Decline confirmation",
       tone: "danger",
     });
     if (ok)
       await run(`decline:${request.id}`, () => rejectRequest(request.id), {
         success: "Request declined",
       });
+  }
+
+  function respond(request: RideRequest, interested: boolean) {
+    void run(
+      `interest:${request.id}:${interested ? "yes" : "no"}`,
+      () => respondToRequest(request.id, interested),
+      {
+        success: interested ? "Interest sent" : "Response saved",
+        successDetail: interested
+          ? "The passenger can now consider your profile."
+          : "You can change your response while the request is open.",
+      },
+    );
   }
 
   return (
@@ -529,7 +544,7 @@ function DriverHome({ now }: { now: number }) {
           <CardHeader
             icon={<Inbox />}
             title="Ride requests"
-            description="One-off trips posted by passengers. Accept one, then the passenger confirms."
+            description="Mark requests you’re interested in. Passengers choose a rider before sending a confirmation."
             action={
               openRequests.length > 0 && (
                 <Badge tone="warning">{openRequests.length} open</Badge>
@@ -549,8 +564,10 @@ function DriverHome({ now }: { now: number }) {
                   key={request.id}
                   request={request}
                   role="driver"
+                  viewerId={viewerId}
                   busy={busy}
                   now={now}
+                  onInterest={(item, interested) => respond(item, interested)}
                   onAccept={(item) =>
                     void run(
                       `accept:${item.id}`,
@@ -674,7 +691,11 @@ export default function HomePage() {
         }
       />
       <AttentionList items={attention.items} />
-      {driver ? <DriverHome now={now} /> : <PassengerHome />}
+      {driver ? (
+        <DriverHome now={now} viewerId={profile?.uid ?? ""} />
+      ) : (
+        <PassengerHome />
+      )}
     </>
   );
 }

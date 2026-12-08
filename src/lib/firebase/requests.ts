@@ -6,11 +6,10 @@ import { stripUndefined } from "@/lib/firebase/sanitize";
 import type { Place } from "@/types/geo";
 import type { RideRequest, UserProfile } from "@/types/ride";
 import {
-  get,
   onValue,
   ref,
+  runTransaction,
   set,
-  update,
   type Unsubscribe,
 } from "firebase/database";
 
@@ -58,56 +57,193 @@ export async function createRideRequest(input: {
 export async function acceptRideRequest(
   requestId: string,
   driver: UserProfile,
-): Promise<void> {
-  const snap = await get(requestRef(requestId));
-  if (!snap.exists()) return;
-  const current = snap.val() as RideRequest;
-  if (current.status !== "open") return;
+): Promise<boolean> {
+  const result = await runTransaction(requestRef(requestId), (value) => {
+    if (!value || typeof value !== "object") return;
+    const current = value as RideRequest;
+    const response = current.driverResponses?.[driver.uid];
+    if (
+      current.status !== "open" ||
+      current.selectedDriverId !== driver.uid ||
+      response?.status !== "awaiting_confirmation"
+    ) {
+      return;
+    }
 
-  await update(requestRef(requestId), {
-    status: "accepted_by_driver",
-    driverId: driver.uid,
-    driverName: driver.fullName,
+    return {
+      ...current,
+      status: "accepted_by_driver",
+      driverId: driver.uid,
+      driverName: driver.fullName,
+      driverResponses: {
+        ...current.driverResponses,
+        [driver.uid]: {
+          status: "accepted",
+          fullName: driver.fullName,
+          updatedAt: Date.now(),
+        },
+      },
+    };
   });
+  return result.committed;
 }
 
-export async function rejectRideRequest(requestId: string): Promise<void> {
-  const snap = await get(requestRef(requestId));
-  if (!snap.exists()) return;
-  const current = snap.val() as RideRequest;
-  if (current.status !== "open") return;
+export async function rejectRideRequest(
+  requestId: string,
+  driverUid: string,
+): Promise<boolean> {
+  const result = await runTransaction(requestRef(requestId), (value) => {
+    if (!value || typeof value !== "object") return;
+    const current = value as RideRequest;
+    const response = current.driverResponses?.[driverUid];
+    if (
+      current.status !== "open" ||
+      current.selectedDriverId !== driverUid ||
+      response?.status !== "awaiting_confirmation"
+    ) {
+      return;
+    }
 
-  await update(requestRef(requestId), { status: "rejected" });
+    const driverResponses = {
+      ...current.driverResponses,
+      [driverUid]: {
+        status: "declined" as const,
+        fullName: response.fullName,
+        updatedAt: Date.now(),
+      },
+    };
+    const next: RideRequest = { ...current, driverResponses };
+    delete next.selectedDriverId;
+    return next;
+  });
+  return result.committed;
+}
+
+export async function respondToRideRequest(
+  requestId: string,
+  driver: UserProfile,
+  interested: boolean,
+): Promise<boolean> {
+  if (driver.role !== "driver") return false;
+
+  const result = await runTransaction(requestRef(requestId), (value) => {
+    if (!value || typeof value !== "object") return;
+    const current = value as RideRequest;
+    const previous = current.driverResponses?.[driver.uid];
+    if (
+      current.status !== "open" ||
+      current.selectedDriverId ||
+      current.passengerId === driver.uid ||
+      previous?.status === "declined" ||
+      previous?.status === "accepted"
+    ) {
+      return;
+    }
+
+    return {
+      ...current,
+      driverResponses: {
+        ...current.driverResponses,
+        [driver.uid]: {
+          status: interested ? "interested" : "not_interested",
+          fullName: driver.fullName,
+          updatedAt: Date.now(),
+        },
+      },
+    };
+  });
+  return result.committed;
+}
+
+export async function selectRideRequestDriver(
+  requestId: string,
+  passengerUid: string,
+  driverUid: string,
+): Promise<boolean> {
+  const result = await runTransaction(requestRef(requestId), (value) => {
+    if (!value || typeof value !== "object") return;
+    const current = value as RideRequest;
+    const response = current.driverResponses?.[driverUid];
+    if (
+      current.status !== "open" ||
+      current.passengerId !== passengerUid ||
+      current.selectedDriverId ||
+      response?.status !== "interested"
+    ) {
+      return;
+    }
+
+    return {
+      ...current,
+      selectedDriverId: driverUid,
+      driverResponses: {
+        ...current.driverResponses,
+        [driverUid]: {
+          ...response,
+          status: "awaiting_confirmation",
+          updatedAt: Date.now(),
+        },
+      },
+    };
+  });
+  return result.committed;
 }
 
 export async function confirmRideRequest(
   requestId: string,
   passengerUid: string,
 ): Promise<RideRequest | null> {
-  const snap = await get(requestRef(requestId));
-  if (!snap.exists()) return null;
-  const current = snap.val() as RideRequest;
-  if (
-    current.status !== "accepted_by_driver" ||
-    current.passengerId !== passengerUid
-  ) {
-    return null;
-  }
+  const result = await runTransaction(requestRef(requestId), (value) => {
+    if (!value || typeof value !== "object") return;
+    const current = value as RideRequest;
+    if (
+      current.status !== "accepted_by_driver" ||
+      current.passengerId !== passengerUid
+    ) {
+      return;
+    }
+    return { ...current, status: "confirmed" };
+  });
 
-  await update(requestRef(requestId), { status: "confirmed" });
-  return { ...current, status: "confirmed" };
+  if (!result.committed || !result.snapshot.exists()) return null;
+  return result.snapshot.val() as RideRequest;
 }
 
 export async function cancelRideRequest(
   requestId: string,
   uid: string,
 ): Promise<void> {
-  const snap = await get(requestRef(requestId));
-  if (!snap.exists()) return;
-  const current = snap.val() as RideRequest;
-  if (current.passengerId !== uid && current.driverId !== uid) return;
-
-  await update(requestRef(requestId), { status: "cancelled" });
+  await runTransaction(requestRef(requestId), (value) => {
+    if (!value || typeof value !== "object") return;
+    const current = value as RideRequest;
+    if (
+      current.status === "cancelled" ||
+      (current.passengerId !== uid && current.driverId !== uid)
+    ) {
+      return;
+    }
+    const next: RideRequest = { ...current, status: "cancelled" };
+    const selectedUid = current.selectedDriverId;
+    const selectedResponse = selectedUid
+      ? current.driverResponses?.[selectedUid]
+      : undefined;
+    if (
+      current.status === "open" &&
+      selectedUid &&
+      selectedResponse?.status === "awaiting_confirmation"
+    ) {
+      next.driverResponses = {
+        ...current.driverResponses,
+        [selectedUid]: {
+          ...selectedResponse,
+          status: "cancelled",
+          updatedAt: Date.now(),
+        },
+      };
+    }
+    delete next.selectedDriverId;
+    return next;
+  });
 }
 
 export async function setRideRequest(request: RideRequest): Promise<void> {

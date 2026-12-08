@@ -7,6 +7,20 @@ export type VehicleType = "bike" | "car";
 export type RideRequestStatus =
   "open" | "accepted_by_driver" | "confirmed" | "rejected" | "cancelled";
 
+export type DriverRequestResponseStatus =
+  | "interested"
+  | "not_interested"
+  | "awaiting_confirmation"
+  | "declined"
+  | "accepted"
+  | "cancelled";
+
+export type DriverRequestResponse = {
+  status: DriverRequestResponseStatus;
+  fullName: string;
+  updatedAt: number;
+};
+
 export type VehicleInfo = {
   makeModel: string;
   color: string;
@@ -46,6 +60,10 @@ export type RideRequest = {
   status: RideRequestStatus;
   driverId?: string;
   driverName?: string;
+  /** UID-keyed responses stored on the existing request record. */
+  driverResponses?: Record<string, DriverRequestResponse>;
+  /** Only this rider may accept or decline the passenger's final confirmation request. */
+  selectedDriverId?: string;
   createdAt: number;
 };
 

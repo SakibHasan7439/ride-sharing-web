@@ -21,6 +21,8 @@ import {
   confirmRideRequest,
   createRideRequest,
   rejectRideRequest,
+  respondToRideRequest,
+  selectRideRequestDriver,
   subscribeRequests,
 } from "@/lib/firebase/requests";
 import {
@@ -125,6 +127,8 @@ type SessionContextValue = {
     fare: number;
     currency?: string;
   }) => Promise<RideRequest | null>;
+  respondToRequest: (requestId: string, interested: boolean) => Promise<void>;
+  selectRequestDriver: (requestId: string, driverUid: string) => Promise<void>;
   acceptRequest: (requestId: string) => Promise<void>;
   rejectRequest: (requestId: string) => Promise<void>;
   confirmRequest: (requestId: string) => Promise<void>;
@@ -347,16 +351,58 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const acceptRequest = useCallback(
     async (requestId: string) => {
-      if (!profile || profile.role !== "driver") return;
-      await acceptRideRequest(requestId, profile);
+      if (!profile || profile.role !== "driver") {
+        throw new Error("Only drivers can accept a ride confirmation.");
+      }
+      const accepted = await acceptRideRequest(requestId, profile);
+      if (!accepted) {
+        throw new Error("This request is no longer assigned to you.");
+      }
+    },
+    [profile],
+  );
+
+  const respondToRequest = useCallback(
+    async (requestId: string, interested: boolean) => {
+      if (!profile || profile.role !== "driver") {
+        throw new Error("Only drivers can respond to a ride request.");
+      }
+      const saved = await respondToRideRequest(requestId, profile, interested);
+      if (!saved) {
+        throw new Error("This request is no longer open for responses.");
+      }
+    },
+    [profile],
+  );
+
+  const selectRequestDriver = useCallback(
+    async (requestId: string, driverUid: string) => {
+      if (!profile || profile.role !== "passenger") {
+        throw new Error("Only the passenger can select a rider.");
+      }
+      const selected = await selectRideRequestDriver(
+        requestId,
+        profile.uid,
+        driverUid,
+      );
+      if (!selected) {
+        throw new Error(
+          "This rider is no longer available for this request. Please refresh and try another.",
+        );
+      }
     },
     [profile],
   );
 
   const rejectRequest = useCallback(
     async (requestId: string) => {
-      if (!profile || profile.role !== "driver") return;
-      await rejectRideRequest(requestId);
+      if (!profile || profile.role !== "driver") {
+        throw new Error("Only drivers can decline a ride confirmation.");
+      }
+      const declined = await rejectRideRequest(requestId, profile.uid);
+      if (!declined) {
+        throw new Error("This request is no longer waiting for your response.");
+      }
     },
     [profile],
   );
@@ -718,6 +764,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       updateDraft,
       completeOnboarding,
       createRequest,
+      respondToRequest,
+      selectRequestDriver,
       acceptRequest,
       rejectRequest,
       confirmRequest,
@@ -764,6 +812,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       updateDraft,
       completeOnboarding,
       createRequest,
+      respondToRequest,
+      selectRequestDriver,
       acceptRequest,
       rejectRequest,
       confirmRequest,

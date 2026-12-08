@@ -23,6 +23,8 @@ export default function RidesPage() {
     requests,
     acceptRequest,
     rejectRequest,
+    respondToRequest,
+    selectRequestDriver,
     confirmRequest,
     cancelRequest,
   } = useSession();
@@ -53,15 +55,40 @@ export default function RidesPage() {
 
   async function decline(request: RideRequest) {
     const ok = await confirm({
-      title: "Decline this ride request?",
-      description: `${request.passengerName}’s request will be closed for all drivers, and they’ll need to post a new one.`,
-      confirmLabel: "Decline request",
+      title: "Decline this confirmation request?",
+      description:
+        "The passenger can choose another interested rider after you decline.",
+      confirmLabel: "Decline confirmation",
       tone: "danger",
     });
     if (ok)
       await run(`decline:${request.id}`, () => rejectRequest(request.id), {
         success: "Request declined",
       });
+  }
+
+  function respond(request: RideRequest, interested: boolean) {
+    void run(
+      `interest:${request.id}:${interested ? "yes" : "no"}`,
+      () => respondToRequest(request.id, interested),
+      {
+        success: interested ? "Interest sent" : "Response saved",
+        successDetail: interested
+          ? "The passenger can now consider your profile."
+          : "You can change your response while the request is open.",
+      },
+    );
+  }
+
+  function selectDriver(request: RideRequest, driverUid: string) {
+    void run(
+      `select:${request.id}:${driverUid}`,
+      () => selectRequestDriver(request.id, driverUid),
+      {
+        success: "Confirmation request sent",
+        successDetail: "Only this rider can accept or decline it.",
+      },
+    );
   }
 
   async function cancel(request: RideRequest) {
@@ -89,7 +116,7 @@ export default function RidesPage() {
         title="Ride requests"
         description={
           driver
-            ? "Open requests from passengers, and the rides you’ve accepted."
+            ? "Respond to requests you’re interested in, and track rides you’ve been selected for."
             : "Your one-off ride requests, from posting through confirmation."
         }
         actions={
@@ -159,8 +186,19 @@ export default function RidesPage() {
                 key={request.id}
                 request={request}
                 role={profile.role}
+                viewerId={profile.uid}
                 busy={busy}
                 now={now}
+                onInterest={
+                  driver
+                    ? (item, interested) => respond(item, interested)
+                    : undefined
+                }
+                onSelectDriver={
+                  !driver
+                    ? (item, driverUid) => selectDriver(item, driverUid)
+                    : undefined
+                }
                 onAccept={
                   driver
                     ? (item) =>
