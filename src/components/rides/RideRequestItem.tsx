@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { Check, MessagesSquare, X } from "lucide-react";
+import { useState } from "react";
+import { Check, MessagesSquare, UserRound, X } from "lucide-react";
+import { ProfileDetailsDialog } from "@/components/rides/ProfileDetailsDialog";
 import { RequestStatusBadge } from "@/components/rides/StatusBadge";
 import { RouteText } from "@/components/rides/RouteText";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -28,6 +30,7 @@ export function RideRequestItem({
   busy: string | null;
   now: number;
 } & Handlers) {
+  const [profileOpen, setProfileOpen] = useState(false);
   const disabled = Boolean(busy);
   const counterpart =
     role === "driver"
@@ -59,6 +62,11 @@ export function RideRequestItem({
       </div>
       <div className="flex flex-wrap items-center gap-2 sm:justify-end">
         <RequestStatusBadge status={request.status} role={role} />
+        {(role === "driver" || request.driverId) && (
+          <Button size="sm" variant="secondary" onClick={() => setProfileOpen(true)}>
+            <UserRound /> View {role === "driver" ? "Passenger" : "Rider"} Details
+          </Button>
+        )}
         {role === "driver" &&
           request.status === "open" &&
           handlers.onAccept && (
@@ -119,6 +127,13 @@ export function RideRequestItem({
             </Button>
           )}
       </div>
+      {(role === "driver" || request.driverId) && profileOpen && (
+        <ProfileDetailsDialog
+          uid={role === "driver" ? request.passengerId : request.driverId!}
+          label={`View ${role === "driver" ? "Passenger" : "Rider"} Details`}
+          onClose={() => setProfileOpen(false)}
+        />
+      )}
     </li>
   );
 }
