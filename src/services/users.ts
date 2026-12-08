@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import type { OnboardingDraft, UserProfile, UserRole } from '@/types/ride';
+import type { OnboardingDraft, UserProfile, UserRole } from "@/types/ride";
 import {
   clearOnboardingDraft,
   getOnboardingDraft,
@@ -9,11 +9,19 @@ import {
   setUserProfile,
   subscribeUserProfile,
   updateUserProfile,
-} from '@/lib/firebase/users';
-import { subscribeRtdbValue } from '@/services/rtdb';
+} from "@/lib/firebase/users";
+import { subscribeRtdbValue } from "@/services/rtdb";
 
 export type { OnboardingDraft, UserProfile, UserRole };
-export { clearOnboardingDraft, getOnboardingDraft, getUserProfile, setOnboardingDraft, setUserProfile, subscribeUserProfile, updateUserProfile };
+export {
+  clearOnboardingDraft,
+  getOnboardingDraft,
+  getUserProfile,
+  setOnboardingDraft,
+  setUserProfile,
+  subscribeUserProfile,
+  updateUserProfile,
+};
 
 export function saveOnboardingDraft(uid: string, draft: OnboardingDraft) {
   return setOnboardingDraft(uid, draft);
@@ -24,5 +32,9 @@ export function subscribeOnboardingDraft(
   onData: (draft: OnboardingDraft | null) => void,
   onError: (message: string) => void,
 ) {
-  return subscribeRtdbValue<OnboardingDraft>(`users/${uid}/onboardingDraft`, onData, onError);
+  return subscribeRtdbValue<OnboardingDraft>(
+    `users/${uid}/onboardingDraft`,
+    onData,
+    onError,
+  );
 }

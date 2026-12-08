@@ -1,7 +1,9 @@
-import type { Metadata } from 'next';
+import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: 'Saved places' };
+export const metadata: Metadata = { title: "Saved places" };
 
-export default function SavedPlacesLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default function SavedPlacesLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
   return children;
 }

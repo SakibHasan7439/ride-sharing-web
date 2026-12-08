@@ -1,9 +1,9 @@
-'use client';
+"use client";
 
-import { getRealtimeDatabase } from '@/lib/firebase/client';
-import { stripUndefined } from '@/lib/firebase/sanitize';
-import type { Place } from '@/types/geo';
-import type { ClockTime, FindARide, Weekday } from '@/types/ride';
+import { getRealtimeDatabase } from "@/lib/firebase/client";
+import { stripUndefined } from "@/lib/firebase/sanitize";
+import type { Place } from "@/types/geo";
+import type { ClockTime, FindARide, Weekday } from "@/types/ride";
 import {
   get,
   onValue,
@@ -11,7 +11,7 @@ import {
   remove,
   set,
   type Unsubscribe,
-} from 'firebase/database';
+} from "firebase/database";
 
 function needRef(passengerId: string) {
   return ref(getRealtimeDatabase(), `needs/${passengerId}`);

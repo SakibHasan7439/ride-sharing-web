@@ -1,7 +1,7 @@
-import type { Place } from '@/types/geo';
+import type { Place } from "@/types/geo";
 
 /** Home/Work are singletons; shortcuts are open-ended frequent destinations. */
-export type SavedPlaceKind = 'home' | 'work' | 'shortcut';
+export type SavedPlaceKind = "home" | "work" | "shortcut";
 
 export type SavedPlace = {
   id: string;

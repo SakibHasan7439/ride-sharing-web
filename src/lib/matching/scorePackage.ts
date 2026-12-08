@@ -1,11 +1,11 @@
-import type { LatLng } from '@/types/geo';
+import type { LatLng } from "@/types/geo";
 import type {
   FindARide,
   PackageMatch,
   RidePackage,
   TripType,
   Weekday,
-} from '@/types/ride';
+} from "@/types/ride";
 
 /** Tight match band (what users already trust). */
 const TIGHT_RADIUS_KM = 1.5;
@@ -22,9 +22,9 @@ const MIN_TIGHT_BEFORE_WIDEN = 3;
 const CORRIDOR_RADIUS_KM = 1.8;
 
 type PlaceFit =
-  | { kind: 'endpoint'; fromKm: number; toKm: number; distanceKm: number }
+  | { kind: "endpoint"; fromKm: number; toKm: number; distanceKm: number }
   | {
-      kind: 'corridor';
+      kind: "corridor";
       fromKm: number;
       toKm: number;
       distanceKm: number;
@@ -50,7 +50,7 @@ export function haversineKm(a: LatLng, b: LatLng): number {
 }
 
 export function clockToMinutes(time: string): number {
-  const [h, m] = time.split(':').map(Number);
+  const [h, m] = time.split(":").map(Number);
   if (!Number.isFinite(h) || !Number.isFinite(m)) return 0;
   return h * 60 + m;
 }
@@ -96,7 +96,7 @@ function endpointFit(
   const toKm = haversineKm(need.to.coordinate, pkg.to.coordinate);
   if (fromKm > radiusKm || toKm > radiusKm) return null;
   return {
-    kind: 'endpoint',
+    kind: "endpoint",
     fromKm,
     toKm,
     distanceKm: (fromKm + toKm) / 2,
@@ -119,7 +119,7 @@ function corridorFit(
   // Same direction along the rider’s line (sub-trip).
   if (toSeg.t <= fromSeg.t + 0.02) return null;
   return {
-    kind: 'corridor',
+    kind: "corridor",
     fromKm: fromSeg.distKm,
     toKm: toSeg.distKm,
     distanceKm: (fromSeg.distKm + toSeg.distKm) / 2,
@@ -135,7 +135,7 @@ function bestPlaceFit(
   const endpoint = endpointFit(need, pkg, radiusKm);
 
   const corridors: PlaceFit[] = [];
-  if (pkg.tripType === 'going' || pkg.tripType === 'round_trip') {
+  if (pkg.tripType === "going" || pkg.tripType === "round_trip") {
     const fit = corridorFit(
       need,
       pkg.from.coordinate,
@@ -144,7 +144,7 @@ function bestPlaceFit(
     );
     if (fit) corridors.push(fit);
   }
-  if (pkg.tripType === 'coming' || pkg.tripType === 'round_trip') {
+  if (pkg.tripType === "coming" || pkg.tripType === "round_trip") {
     const fit = corridorFit(
       need,
       pkg.to.coordinate,
@@ -172,16 +172,10 @@ export function bestTimeDeltaMinutes(
   comingTime?: string,
 ): number | null {
   const deltas: number[] = [];
-  if (
-    (tripType === 'going' || tripType === 'round_trip') &&
-    goingTime
-  ) {
+  if ((tripType === "going" || tripType === "round_trip") && goingTime) {
     deltas.push(Math.abs(clockToMinutes(goingTime) - needLeave));
   }
-  if (
-    (tripType === 'coming' || tripType === 'round_trip') &&
-    comingTime
-  ) {
+  if ((tripType === "coming" || tripType === "round_trip") && comingTime) {
     deltas.push(Math.abs(clockToMinutes(comingTime) - needLeave));
   }
   // Fallback if times missing for the declared type
@@ -208,20 +202,22 @@ function softScore(input: {
   priceBaseline: number;
   riderRating: number;
   seatsLeft: number;
-  placeKind: PlaceFit['kind'];
+  placeKind: PlaceFit["kind"];
 }): number {
-  const dayRatio =
-    input.needDays > 0 ? input.sharedDays / input.needDays : 0;
+  const dayRatio = input.needDays > 0 ? input.sharedDays / input.needDays : 0;
   const timeScore = 1 - clamp01(input.timeDeltaMinutes / WIDE_TIME_MIN);
   const distScore = 1 - clamp01(input.distanceKm / WIDE_RADIUS_KM);
   const priceScore =
     input.priceBaseline > 0
-      ? clamp01(1 - (input.pricePerWeek - input.priceBaseline * 0.5) /
-          (input.priceBaseline * 1.5))
+      ? clamp01(
+          1 -
+            (input.pricePerWeek - input.priceBaseline * 0.5) /
+              (input.priceBaseline * 1.5),
+        )
       : 0.5;
   const ratingScore = clamp01(input.riderRating / 5);
   const seatsScore = clamp01(input.seatsLeft / 3);
-  const corridorBonus = input.placeKind === 'corridor' ? 0.04 : 0;
+  const corridorBonus = input.placeKind === "corridor" ? 0.04 : 0;
 
   return (
     100 *
@@ -242,7 +238,7 @@ function matchTier(
   timeDeltaMinutes: number,
   sharedDays: number,
   needDays: number,
-): PackageMatch['tier'] {
+): PackageMatch["tier"] {
   const dayOk = sharedDays >= Math.max(1, Math.ceil(needDays * 0.5));
   if (
     distanceKm <= 1.0 &&
@@ -250,68 +246,68 @@ function matchTier(
     sharedDays >= needDays &&
     needDays > 0
   ) {
-    return 'great';
+    return "great";
   }
   if (
     distanceKm <= TIGHT_RADIUS_KM &&
     timeDeltaMinutes <= TIGHT_TIME_MIN &&
     dayOk
   ) {
-    return 'good';
+    return "good";
   }
-  return 'wider';
+  return "wider";
 }
 
 /** Scannable match factors — tier lives on the badge, not repeated here. */
 export function formatMatchFactors(input: {
-  placeKind: PlaceFit['kind'];
+  placeKind: PlaceFit["kind"];
   distanceKm: number;
   timeDeltaMinutes: number;
   sharedDays: number;
   needDays: number;
 }): string[] {
   const place =
-    input.placeKind === 'corridor'
+    input.placeKind === "corridor"
       ? input.distanceKm < 0.35
-        ? 'On your route'
+        ? "On your route"
         : `Along route · ${input.distanceKm.toFixed(1)} km`
       : input.distanceKm < 0.3
-        ? 'Same places'
+        ? "Same places"
         : `Near · ${input.distanceKm.toFixed(1)} km`;
 
   const time =
     input.timeDeltaMinutes <= 5
-      ? 'Close to your time'
+      ? "Close to your time"
       : `±${Math.round(input.timeDeltaMinutes)} min`;
 
   const days =
     input.sharedDays >= input.needDays
-      ? 'Same days'
+      ? "Same days"
       : `${input.sharedDays}/${input.needDays} days`;
 
   return [place, time, days];
 }
 
 export function formatMatchReason(input: {
-  tier: PackageMatch['tier'];
-  placeKind: PlaceFit['kind'];
+  tier: PackageMatch["tier"];
+  placeKind: PlaceFit["kind"];
   distanceKm: number;
   timeDeltaMinutes: number;
   sharedDays: number;
   needDays: number;
 }): string {
   const tierLabel =
-    input.tier === 'great'
-      ? 'Great match'
-      : input.tier === 'good'
-        ? 'Good match'
-        : 'Wider search';
+    input.tier === "great"
+      ? "Great match"
+      : input.tier === "good"
+        ? "Good match"
+        : "Wider search";
 
-  return `${tierLabel} · ${formatMatchFactors(input).join(' · ')}`;
+  return `${tierLabel} · ${formatMatchFactors(input).join(" · ")}`;
 }
 
 type ScoredCandidate = PackageMatch & {
-  placeKind: PlaceFit['kind'];
+  placeKind: PlaceFit["kind"];
 };
 
 /**
@@ -341,9 +337,7 @@ export function matchPackages(
 
   const live = packages.filter(
     (pkg) =>
-      pkg.status === 'live' &&
-      pkg.seatsLeft > 0 &&
-      pkg.endsAt >= Date.now(),
+      pkg.status === "live" && pkg.seatsLeft > 0 && pkg.endsAt >= Date.now(),
   );
 
   const priceBaseline =
@@ -368,12 +362,7 @@ export function matchPackages(
     if (timeDelta == null || timeDelta > wideTime) continue;
 
     const riderRating = ratings[pkg.riderId] ?? 0;
-    const tier = matchTier(
-      place.distanceKm,
-      timeDelta,
-      sharedDays,
-      needDays,
-    );
+    const tier = matchTier(place.distanceKm, timeDelta, sharedDays, needDays);
     const score = softScore({
       sharedDays,
       needDays,
@@ -418,11 +407,10 @@ export function matchPackages(
     return a.pkg.pricePerWeek - b.pkg.pricePerWeek;
   });
 
-  const tight = candidates.filter((c) => c.tier === 'great' || c.tier === 'good');
-  const selected =
-    tight.length >= minTight
-      ? tight
-      : candidates;
+  const tight = candidates.filter(
+    (c) => c.tier === "great" || c.tier === "good",
+  );
+  const selected = tight.length >= minTight ? tight : candidates;
 
   return selected.map(({ placeKind: _pk, ...match }) => match);
 }

@@ -1,13 +1,13 @@
-'use client';
+"use client";
 
-import { getRealtimeDatabase } from '@/lib/firebase/client';
+import { getRealtimeDatabase } from "@/lib/firebase/client";
 import type {
   NearbyRider,
   OnboardingDraft,
   PublicUserProfile,
   UserProfile,
-} from '@/types/ride';
-import { stripUndefined } from '@/lib/firebase/sanitize';
+} from "@/types/ride";
+import { stripUndefined } from "@/lib/firebase/sanitize";
 import {
   get,
   onValue,
@@ -16,7 +16,7 @@ import {
   set,
   update,
   type Unsubscribe,
-} from 'firebase/database';
+} from "firebase/database";
 
 function userRef(uid: string) {
   return ref(getRealtimeDatabase(), `users/${uid}`);
@@ -32,16 +32,14 @@ type StoredUserNode = UserProfile & {
 };
 
 function parseUserProfile(value: unknown): UserProfile | null {
-  if (!value || typeof value !== 'object') return null;
+  if (!value || typeof value !== "object") return null;
   const node = value as StoredUserNode;
   if (!node.onboardingComplete || !node.uid || !node.role) return null;
   const { onboardingDraft: _draft, ...profile } = node;
   return profile as UserProfile;
 }
 
-export async function getUserProfile(
-  uid: string,
-): Promise<UserProfile | null> {
+export async function getUserProfile(uid: string): Promise<UserProfile | null> {
   const snap = await get(userRef(uid));
   if (!snap.exists()) return null;
   return parseUserProfile(snap.val());
@@ -58,7 +56,12 @@ export async function updateUserProfile(
 ): Promise<void> {
   // RTDB rejects `undefined` inside update(); `null` removes the field instead
   // (e.g. clearing an optional bio).
-  const values = Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, value === undefined ? null : value]));
+  const values = Object.fromEntries(
+    Object.entries(patch).map(([key, value]) => [
+      key,
+      value === undefined ? null : value,
+    ]),
+  );
   await update(userRef(uid), values);
 }
 
@@ -91,7 +94,7 @@ export async function setOnboardingDraft(
     await set(draftRef(uid), stripUndefined(draft));
   } catch (error) {
     // Don't crash signup if RTDB rules lag — local draft in SessionProvider still works.
-    console.warn('[firebase] setOnboardingDraft failed', error);
+    console.warn("[firebase] setOnboardingDraft failed", error);
   }
 }
 
@@ -99,14 +102,14 @@ export async function clearOnboardingDraft(uid: string): Promise<void> {
   try {
     await remove(draftRef(uid));
   } catch (error) {
-    console.warn('[firebase] clearOnboardingDraft failed', error);
+    console.warn("[firebase] clearOnboardingDraft failed", error);
   }
 }
 
 export function subscribeAllUsers(
   onChange: (users: UserProfile[]) => void,
 ): Unsubscribe {
-  return onValue(ref(getRealtimeDatabase(), 'users'), (snap) => {
+  return onValue(ref(getRealtimeDatabase(), "users"), (snap) => {
     if (!snap.exists()) {
       onChange([]);
       return;
@@ -122,7 +125,7 @@ export function subscribeAllUsers(
 
 export function profileToNearbyRider(profile: UserProfile): NearbyRider | null {
   if (
-    profile.role !== 'driver' ||
+    profile.role !== "driver" ||
     !profile.vehicleType ||
     !profile.vehicle ||
     !profile.onboardingComplete
@@ -176,7 +179,7 @@ export function findPublicProfile(
 export function findPublicProfileByName(
   users: UserProfile[],
   name: string,
-  role?: UserProfile['role'],
+  role?: UserProfile["role"],
 ): PublicUserProfile | null {
   const normalized = name.trim().toLowerCase();
   const match = users.find(

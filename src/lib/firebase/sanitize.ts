@@ -1,6 +1,6 @@
 /** Firebase RTDB rejects `undefined` anywhere in the payload. */
 export function stripUndefined<T>(value: T): T {
-  if (value === null || typeof value !== 'object') {
+  if (value === null || typeof value !== "object") {
     return value;
   }
 

@@ -8,7 +8,9 @@
  * Radius scale: controls rounded-lg (8px), cards rounded-xl (12px), pills rounded-full.
  */
 @theme {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans:
+    var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, sans-serif;
 
   --color-canvas: #0a0b0d;
   --color-surface: #111215;
@@ -30,13 +32,19 @@
   --color-danger: #f87171;
   --color-info: #60a5fa;
 
-  --shadow-popover: 0 12px 32px -8px rgb(0 0 0 / 0.65), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --shadow-popover:
+    0 12px 32px -8px rgb(0 0 0 / 0.65), 0 0 0 1px rgb(255 255 255 / 0.04);
   --shadow-dialog: 0 24px 64px -12px rgb(0 0 0 / 0.75);
 
   --animate-shimmer: shimmer 1.6s ease-in-out infinite;
   @keyframes shimmer {
-    0%, 100% { opacity: 0.55; }
-    50% { opacity: 1; }
+    0%,
+    100% {
+      opacity: 0.55;
+    }
+    50% {
+      opacity: 1;
+    }
   }
 }
 
@@ -55,13 +63,16 @@
     background: var(--color-canvas);
     color: var(--color-fg);
     font-family: var(--font-sans);
-    font-feature-settings: 'cv11', 'ss01';
+    font-feature-settings: "cv11", "ss01";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
 
-  h1, h2, h3, h4 {
+  h1,
+  h2,
+  h3,
+  h4 {
     text-wrap: balance;
     letter-spacing: -0.02em;
   }
@@ -79,12 +90,12 @@
     outline-offset: 2px;
   }
 
-  input[type='time']::-webkit-calendar-picker-indicator {
+  input[type="time"]::-webkit-calendar-picker-indicator {
     filter: invert(0.75);
     cursor: pointer;
   }
 
-  input[type='number']::-webkit-inner-spin-button {
+  input[type="number"]::-webkit-inner-spin-button {
     opacity: 0.4;
   }
 

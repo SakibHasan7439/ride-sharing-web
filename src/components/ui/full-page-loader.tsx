@@ -1,4 +1,4 @@
-import { LogoMark } from '@/components/brand/Logo';
+import { LogoMark } from "@/components/brand/Logo";
 
 /** Neutral full-screen state shown while auth/session readiness resolves. */
 export function FullPageLoader({ label }: { label: string }) {

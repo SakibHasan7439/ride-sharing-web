@@ -1,7 +1,9 @@
-import type { Metadata } from 'next';
+import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: 'Create your account' };
+export const metadata: Metadata = { title: "Create your account" };
 
-export default function CreateYourAccountLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default function CreateYourAccountLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
   return children;
 }

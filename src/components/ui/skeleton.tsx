@@ -1,11 +1,22 @@
-import { cn } from '@/lib/utils';
+import { cn } from "@/lib/utils";
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn('animate-shimmer rounded-md bg-surface-3', className)} aria-hidden="true" />;
+  return (
+    <div
+      className={cn("animate-shimmer rounded-md bg-surface-3", className)}
+      aria-hidden="true"
+    />
+  );
 }
 
 /** Placeholder rows for lists while live data loads. */
-export function ListSkeleton({ rows = 3, label = 'Loading' }: { rows?: number; label?: string }) {
+export function ListSkeleton({
+  rows = 3,
+  label = "Loading",
+}: {
+  rows?: number;
+  label?: string;
+}) {
   return (
     <div role="status" aria-label={label} className="divide-y divide-line">
       {Array.from({ length: rows }, (_, index) => (

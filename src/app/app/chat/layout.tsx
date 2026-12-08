@@ -1,7 +1,9 @@
-import type { Metadata } from 'next';
+import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: 'Messages' };
+export const metadata: Metadata = { title: "Messages" };
 
-export default function MessagesLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default function MessagesLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
   return children;
 }

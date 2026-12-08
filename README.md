@@ -10,18 +10,18 @@ The existing mobile app is an Expo SDK 58 / React Native 0.88.1 app using Expo R
 
 ### Feature and route mapping
 
-| Mobile route or screen | Planned web route | Web adaptation |
-| --- | --- | --- |
-| Welcome, login, registration | `/`, `/login`, `/register` | Public pages with browser Firebase Auth; email flows first. |
-| Onboarding: role, personal details, vehicle type and vehicle | `/onboarding/role`, `/onboarding/personal`, `/onboarding/vehicle-type`, `/onboarding/vehicle` | Multi-step forms with desktop progress and responsive form panels. |
-| Passenger and rider package lists / home | `/rides`, `/rides/mine` | Wide search and result layouts; role aware content. |
-| Services, saved places and ride search | `/search` | Search form and results; saved places move from SQLite KV storage to browser storage or account data after behavior is confirmed. |
-| New / edit package | `/rides/new`, `/rides/[id]/edit` | Responsive forms with web place search and route preview. |
-| Package details | `/rides/[id]` | Detail view with join and owner actions. |
-| Rider package management | `/rides/mine` | Tables or cards for packages and incoming seat requests, preserving accept, decline, withdraw, pause and end behavior. |
-| Chat list and conversation | `/messages`, `/messages/[requestId]` | Two-column inbox on desktop; stacked conversation on small screens. |
-| Own profile, settings, help | `/profile`, `/settings`, `/help` | Topbar or sidebar navigation and standard web forms. |
-| Public profile | `/users/[id]` | Shareable profile detail page. |
+| Mobile route or screen                                       | Planned web route                                                                             | Web adaptation                                                                                                                    |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Welcome, login, registration                                 | `/`, `/login`, `/register`                                                                    | Public pages with browser Firebase Auth; email flows first.                                                                       |
+| Onboarding: role, personal details, vehicle type and vehicle | `/onboarding/role`, `/onboarding/personal`, `/onboarding/vehicle-type`, `/onboarding/vehicle` | Multi-step forms with desktop progress and responsive form panels.                                                                |
+| Passenger and rider package lists / home                     | `/rides`, `/rides/mine`                                                                       | Wide search and result layouts; role aware content.                                                                               |
+| Services, saved places and ride search                       | `/search`                                                                                     | Search form and results; saved places move from SQLite KV storage to browser storage or account data after behavior is confirmed. |
+| New / edit package                                           | `/rides/new`, `/rides/[id]/edit`                                                              | Responsive forms with web place search and route preview.                                                                         |
+| Package details                                              | `/rides/[id]`                                                                                 | Detail view with join and owner actions.                                                                                          |
+| Rider package management                                     | `/rides/mine`                                                                                 | Tables or cards for packages and incoming seat requests, preserving accept, decline, withdraw, pause and end behavior.            |
+| Chat list and conversation                                   | `/messages`, `/messages/[requestId]`                                                          | Two-column inbox on desktop; stacked conversation on small screens.                                                               |
+| Own profile, settings, help                                  | `/profile`, `/settings`, `/help`                                                              | Topbar or sidebar navigation and standard web forms.                                                                              |
+| Public profile                                               | `/users/[id]`                                                                                 | Shareable profile detail page.                                                                                                    |
 
 This is a route proposal, not an implementation; route names can be aligned to the current product URL policy before feature work.
 

@@ -1,8 +1,15 @@
-'use client';
+"use client";
 
-import { onAuthStateChanged, type User } from 'firebase/auth';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { getFirebaseAuth } from '@/lib/firebase/client';
+import { onAuthStateChanged, type User } from "firebase/auth";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { getFirebaseAuth } from "@/lib/firebase/client";
 
 interface AuthContextValue {
   user: User | null;
@@ -13,7 +20,9 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-export function AuthProvider({ children }: Readonly<{ children: React.ReactNode }>) {
+export function AuthProvider({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
   const [user, setUser] = useState<User | null>(null);
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,12 +43,15 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         () => {
           setUser(null);
           setIsReady(true);
-          setError('Could not read the saved sign-in session. Please sign in again.');
+          setError(
+            "Could not read the saved sign-in session. Please sign in again.",
+          );
         },
       );
       timeout = setTimeout(() => setIsReady(true), 8000);
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : 'Firebase is not configured.';
+      const message =
+        cause instanceof Error ? cause.message : "Firebase is not configured.";
       timeout = setTimeout(() => {
         setError(message);
         setIsReady(true);
@@ -55,13 +67,16 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     setIsReady(false);
     setGeneration((current) => current + 1);
   }, []);
-  const value = useMemo(() => ({ user, isReady, error, refresh }), [user, isReady, error, refresh]);
+  const value = useMemo(
+    () => ({ user, isReady, error, refresh }),
+    [user, isReady, error, refresh],
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
   const value = useContext(AuthContext);
-  if (!value) throw new Error('useAuth must be used within AuthProvider.');
+  if (!value) throw new Error("useAuth must be used within AuthProvider.");
   return value;
 }

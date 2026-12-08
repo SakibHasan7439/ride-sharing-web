@@ -1,21 +1,18 @@
-'use client';
+"use client";
 
-import { getRealtimeDatabase } from '@/lib/firebase/client';
-import { newMessageId } from '@/lib/firebase/ids';
-import { stripUndefined } from '@/lib/firebase/sanitize';
-import type { ChatMessage, UserRole } from '@/types/ride';
-import { onValue, ref, set, type Unsubscribe } from 'firebase/database';
+import { getRealtimeDatabase } from "@/lib/firebase/client";
+import { newMessageId } from "@/lib/firebase/ids";
+import { stripUndefined } from "@/lib/firebase/sanitize";
+import type { ChatMessage, UserRole } from "@/types/ride";
+import { onValue, ref, set, type Unsubscribe } from "firebase/database";
 
 function messagesRef(requestId: string) {
   return ref(getRealtimeDatabase(), `messages/${requestId}`);
 }
 
-function parseMessages(
-  requestId: string,
-  value: unknown,
-): ChatMessage[] {
-  if (!value || typeof value !== 'object') return [];
-  return Object.entries(value as Record<string, Omit<ChatMessage, 'id'>>)
+function parseMessages(requestId: string, value: unknown): ChatMessage[] {
+  if (!value || typeof value !== "object") return [];
+  return Object.entries(value as Record<string, Omit<ChatMessage, "id">>)
     .map(([id, message]) => ({
       id,
       requestId: message.requestId ?? requestId,
@@ -39,7 +36,7 @@ export function subscribeMessages(
 export function subscribeAllMessages(
   onChange: (messages: ChatMessage[]) => void,
 ): Unsubscribe {
-  return onValue(ref(getRealtimeDatabase(), 'messages'), (snap) => {
+  return onValue(ref(getRealtimeDatabase(), "messages"), (snap) => {
     if (!snap.exists()) {
       onChange([]);
       return;
@@ -85,7 +82,7 @@ export async function seedChatThread(
   requestId: string,
   messages: ChatMessage[],
 ): Promise<void> {
-  const payload: Record<string, Omit<ChatMessage, 'id'>> = {};
+  const payload: Record<string, Omit<ChatMessage, "id">> = {};
   for (const message of messages) {
     payload[message.id] = {
       requestId: message.requestId,

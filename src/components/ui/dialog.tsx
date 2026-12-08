@@ -1,19 +1,30 @@
-'use client';
+"use client";
 
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Button } from '@/components/ui/button';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { Button } from "@/components/ui/button";
 
 type ConfirmOptions = {
   title: string;
   description?: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
-  tone?: 'danger' | 'default';
+  tone?: "danger" | "default";
 };
 
 type Pending = ConfirmOptions & { resolve: (value: boolean) => void };
 
-const ConfirmContext = createContext<((options: ConfirmOptions) => Promise<boolean>) | null>(null);
+const ConfirmContext = createContext<
+  ((options: ConfirmOptions) => Promise<boolean>) | null
+>(null);
 
 /**
  * Accessible replacement for window.confirm built on the native <dialog>
@@ -32,7 +43,11 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     if (!pending && dialog.open) dialog.close();
   }, [pending]);
 
-  const confirm = useCallback((options: ConfirmOptions) => new Promise<boolean>((resolve) => setPending({ ...options, resolve })), []);
+  const confirm = useCallback(
+    (options: ConfirmOptions) =>
+      new Promise<boolean>((resolve) => setPending({ ...options, resolve })),
+    [],
+  );
 
   function settle(value: boolean) {
     pending?.resolve(value);
@@ -57,11 +72,27 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       >
         {pending && (
           <div className="p-6">
-            <h2 id={titleId} className="text-base font-semibold">{pending.title}</h2>
-            {pending.description && <div id={descriptionId} className="mt-2 text-sm leading-relaxed text-fg-muted">{pending.description}</div>}
+            <h2 id={titleId} className="text-base font-semibold">
+              {pending.title}
+            </h2>
+            {pending.description && (
+              <div
+                id={descriptionId}
+                className="mt-2 text-sm leading-relaxed text-fg-muted"
+              >
+                {pending.description}
+              </div>
+            )}
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button onClick={() => settle(false)} autoFocus>{pending.cancelLabel ?? 'Cancel'}</Button>
-              <Button variant={pending.tone === 'danger' ? 'danger' : 'primary'} onClick={() => settle(true)}>{pending.confirmLabel ?? 'Confirm'}</Button>
+              <Button onClick={() => settle(false)} autoFocus>
+                {pending.cancelLabel ?? "Cancel"}
+              </Button>
+              <Button
+                variant={pending.tone === "danger" ? "danger" : "primary"}
+                onClick={() => settle(true)}
+              >
+                {pending.confirmLabel ?? "Confirm"}
+              </Button>
             </div>
           </div>
         )}
@@ -72,6 +103,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
 export function useConfirm() {
   const confirm = useContext(ConfirmContext);
-  if (!confirm) throw new Error('useConfirm must be used within ConfirmProvider.');
+  if (!confirm)
+    throw new Error("useConfirm must be used within ConfirmProvider.");
   return confirm;
 }

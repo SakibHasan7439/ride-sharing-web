@@ -1,27 +1,29 @@
-'use client';
+"use client";
 
 import {
   FirebaseError,
   getApps,
   initializeApp,
   type FirebaseApp,
-} from 'firebase/app';
+} from "firebase/app";
 import {
   browserLocalPersistence,
   getAuth,
   indexedDBLocalPersistence,
   initializeAuth,
   type Auth,
-} from 'firebase/auth';
-import { getDatabase, type Database } from 'firebase/database';
+} from "firebase/auth";
+import { getDatabase, type Database } from "firebase/database";
 
 let appInstance: FirebaseApp | undefined;
 let authInstance: Auth | undefined;
 let databaseInstance: Database | undefined;
 
 function assertBrowser() {
-  if (typeof window === 'undefined') {
-    throw new Error('Firebase browser services can only be used in the browser.');
+  if (typeof window === "undefined") {
+    throw new Error(
+      "Firebase browser services can only be used in the browser.",
+    );
   }
 }
 
@@ -38,12 +40,12 @@ function readFirebaseConfig() {
   };
 
   const missing = Object.entries(config)
-    .filter(([key, value]) => key !== 'measurementId' && !value?.trim())
+    .filter(([key, value]) => key !== "measurementId" && !value?.trim())
     .map(([key]) => key);
 
   if (missing.length > 0) {
     throw new Error(
-      `Firebase configuration is missing: ${missing.join(', ')}. Copy web/.env.example to web/.env.local and fill in the existing Firebase web app settings.`,
+      `Firebase configuration is missing: ${missing.join(", ")}. Copy web/.env.example to web/.env.local and fill in the existing Firebase web app settings.`,
     );
   }
 
@@ -54,7 +56,7 @@ export function getFirebaseApp(): FirebaseApp {
   assertBrowser();
   if (appInstance) return appInstance;
 
-  const existing = getApps().find((app) => app.name === '[DEFAULT]');
+  const existing = getApps().find((app) => app.name === "[DEFAULT]");
   appInstance = existing ?? initializeApp(readFirebaseConfig());
   return appInstance;
 }
@@ -69,7 +71,10 @@ export function getFirebaseAuth(): Auth {
       persistence: [indexedDBLocalPersistence, browserLocalPersistence],
     });
   } catch (error) {
-    if (error instanceof FirebaseError && error.code === 'auth/already-initialized') {
+    if (
+      error instanceof FirebaseError &&
+      error.code === "auth/already-initialized"
+    ) {
       authInstance = getAuth(app);
     } else {
       throw error;

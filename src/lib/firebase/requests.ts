@@ -1,10 +1,10 @@
-'use client';
+"use client";
 
-import { getRealtimeDatabase } from '@/lib/firebase/client';
-import { newRequestId } from '@/lib/firebase/ids';
-import { stripUndefined } from '@/lib/firebase/sanitize';
-import type { Place } from '@/types/geo';
-import type { RideRequest, UserProfile } from '@/types/ride';
+import { getRealtimeDatabase } from "@/lib/firebase/client";
+import { newRequestId } from "@/lib/firebase/ids";
+import { stripUndefined } from "@/lib/firebase/sanitize";
+import type { Place } from "@/types/geo";
+import type { RideRequest, UserProfile } from "@/types/ride";
 import {
   get,
   onValue,
@@ -12,14 +12,14 @@ import {
   set,
   update,
   type Unsubscribe,
-} from 'firebase/database';
+} from "firebase/database";
 
 function requestRef(requestId: string) {
   return ref(getRealtimeDatabase(), `requests/${requestId}`);
 }
 
 function parseRequests(value: unknown): RideRequest[] {
-  if (!value || typeof value !== 'object') return [];
+  if (!value || typeof value !== "object") return [];
   return Object.values(value as Record<string, RideRequest>).sort(
     (a, b) => b.createdAt - a.createdAt,
   );
@@ -28,7 +28,7 @@ function parseRequests(value: unknown): RideRequest[] {
 export function subscribeRequests(
   onChange: (requests: RideRequest[]) => void,
 ): Unsubscribe {
-  return onValue(ref(getRealtimeDatabase(), 'requests'), (snap) => {
+  return onValue(ref(getRealtimeDatabase(), "requests"), (snap) => {
     onChange(snap.exists() ? parseRequests(snap.val()) : []);
   });
 }
@@ -48,7 +48,7 @@ export async function createRideRequest(input: {
     dropoff: input.dropoff,
     fare: input.fare,
     currency: input.currency,
-    status: 'open',
+    status: "open",
     createdAt: Date.now(),
   };
   await set(requestRef(request.id), stripUndefined(request));
@@ -62,10 +62,10 @@ export async function acceptRideRequest(
   const snap = await get(requestRef(requestId));
   if (!snap.exists()) return;
   const current = snap.val() as RideRequest;
-  if (current.status !== 'open') return;
+  if (current.status !== "open") return;
 
   await update(requestRef(requestId), {
-    status: 'accepted_by_driver',
+    status: "accepted_by_driver",
     driverId: driver.uid,
     driverName: driver.fullName,
   });
@@ -75,9 +75,9 @@ export async function rejectRideRequest(requestId: string): Promise<void> {
   const snap = await get(requestRef(requestId));
   if (!snap.exists()) return;
   const current = snap.val() as RideRequest;
-  if (current.status !== 'open') return;
+  if (current.status !== "open") return;
 
-  await update(requestRef(requestId), { status: 'rejected' });
+  await update(requestRef(requestId), { status: "rejected" });
 }
 
 export async function confirmRideRequest(
@@ -88,14 +88,14 @@ export async function confirmRideRequest(
   if (!snap.exists()) return null;
   const current = snap.val() as RideRequest;
   if (
-    current.status !== 'accepted_by_driver' ||
+    current.status !== "accepted_by_driver" ||
     current.passengerId !== passengerUid
   ) {
     return null;
   }
 
-  await update(requestRef(requestId), { status: 'confirmed' });
-  return { ...current, status: 'confirmed' };
+  await update(requestRef(requestId), { status: "confirmed" });
+  return { ...current, status: "confirmed" };
 }
 
 export async function cancelRideRequest(
@@ -107,7 +107,7 @@ export async function cancelRideRequest(
   const current = snap.val() as RideRequest;
   if (current.passengerId !== uid && current.driverId !== uid) return;
 
-  await update(requestRef(requestId), { status: 'cancelled' });
+  await update(requestRef(requestId), { status: "cancelled" });
 }
 
 export async function setRideRequest(request: RideRequest): Promise<void> {

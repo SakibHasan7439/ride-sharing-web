@@ -1,15 +1,11 @@
-import type { Place } from '@/types/geo';
+import type { Place } from "@/types/geo";
 
-export type UserRole = 'driver' | 'passenger';
+export type UserRole = "driver" | "passenger";
 
-export type VehicleType = 'bike' | 'car';
+export type VehicleType = "bike" | "car";
 
 export type RideRequestStatus =
-  | 'open'
-  | 'accepted_by_driver'
-  | 'confirmed'
-  | 'rejected'
-  | 'cancelled';
+  "open" | "accepted_by_driver" | "confirmed" | "rejected" | "cancelled";
 
 export type VehicleInfo = {
   makeModel: string;
@@ -107,15 +103,15 @@ export type PublicUserProfile = {
 };
 
 /** Days a package or Find-a-ride search runs. */
-export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 
 /** Going · Coming · Round Trip */
-export type TripType = 'going' | 'coming' | 'round_trip';
+export type TripType = "going" | "coming" | "round_trip";
 
 /** Weekly · 15-day · Monthly package length */
-export type PackageLength = 'weekly' | 'days_15' | 'monthly';
+export type PackageLength = "weekly" | "days_15" | "monthly";
 
-export type PackageStatus = 'draft' | 'live' | 'paused' | 'ended';
+export type PackageStatus = "draft" | "live" | "paused" | "ended";
 
 /** Clock time as HH:mm (24h), e.g. "08:30". */
 export type ClockTime = string;
@@ -174,7 +170,7 @@ export type SeatRequest = {
   createdAt: number;
 };
 
-export type PackageMatchTier = 'great' | 'good' | 'wider';
+export type PackageMatchTier = "great" | "good" | "wider";
 
 export type PackageMatch = {
   pkg: RidePackage;
@@ -187,7 +183,7 @@ export type PackageMatch = {
   /** How strong the fit is for the passenger. */
   tier: PackageMatchTier;
   /** Endpoint near From/To, or along the rider’s corridor. */
-  matchKind: 'endpoint' | 'corridor';
+  matchKind: "endpoint" | "corridor";
   /** Scannable chips under the match card (place · time · days). */
   factors: string[];
   /** Full reason for a11y / fallback — includes tier label */

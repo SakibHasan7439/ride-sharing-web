@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import {
   EmailAuthProvider,
@@ -10,18 +10,28 @@ import {
   updatePassword,
   updateProfile,
   type UserCredential,
-} from 'firebase/auth';
-import { getFirebaseAuth } from '@/lib/firebase/client';
-import { firebaseErrorMessage } from '@/lib/firebase/errors';
-import { saveOnboardingDraft, type OnboardingDraft, type UserRole } from '@/services/users';
+} from "firebase/auth";
+import { getFirebaseAuth } from "@/lib/firebase/client";
+import { firebaseErrorMessage } from "@/lib/firebase/errors";
+import {
+  saveOnboardingDraft,
+  type OnboardingDraft,
+  type UserRole,
+} from "@/services/users";
 
 type RegistrationDraft = OnboardingDraft & { fullName: string; role: UserRole };
 
 export async function loginWithEmail(email: string, password: string) {
   try {
-    return await signInWithEmailAndPassword(getFirebaseAuth(), email.trim(), password);
+    return await signInWithEmailAndPassword(
+      getFirebaseAuth(),
+      email.trim(),
+      password,
+    );
   } catch (error) {
-    throw new Error(firebaseErrorMessage(error, 'Could not sign in. Please try again.'));
+    throw new Error(
+      firebaseErrorMessage(error, "Could not sign in. Please try again."),
+    );
   }
 }
 
@@ -33,16 +43,24 @@ export async function registerWithEmail(
   let credential: UserCredential;
   try {
     credential = await createUserWithEmailAndPassword(
-      getFirebaseAuth(), email.trim(), password,
+      getFirebaseAuth(),
+      email.trim(),
+      password,
     );
   } catch (error) {
-    throw new Error(firebaseErrorMessage(error, 'Could not create your account.'));
+    throw new Error(
+      firebaseErrorMessage(error, "Could not create your account."),
+    );
   }
 
   try {
-    await updateProfile(credential.user, { displayName: draft.fullName.trim() });
+    await updateProfile(credential.user, {
+      displayName: draft.fullName.trim(),
+    });
   } catch (error) {
-    throw new Error(firebaseErrorMessage(error, 'Could not update your account profile.'));
+    throw new Error(
+      firebaseErrorMessage(error, "Could not update your account profile."),
+    );
   }
 
   try {
@@ -61,7 +79,9 @@ export async function logout() {
   try {
     await signOut(getFirebaseAuth());
   } catch (error) {
-    throw new Error(firebaseErrorMessage(error, 'Could not sign out. Please try again.'));
+    throw new Error(
+      firebaseErrorMessage(error, "Could not sign out. Please try again."),
+    );
   }
 }
 
@@ -74,25 +94,50 @@ export async function sendPasswordReset(email: string) {
   try {
     await sendPasswordResetEmail(getFirebaseAuth(), email.trim());
   } catch (error) {
-    if (error && typeof error === 'object' && 'code' in error && (error as { code?: string }).code === 'auth/user-not-found') return;
-    throw new Error(firebaseErrorMessage(error, 'Could not send the reset email. Please try again.'));
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      (error as { code?: string }).code === "auth/user-not-found"
+    )
+      return;
+    throw new Error(
+      firebaseErrorMessage(
+        error,
+        "Could not send the reset email. Please try again.",
+      ),
+    );
   }
 }
 
 /** Re-authenticates with the current password, then sets a new one. */
-export async function changePassword(currentPassword: string, nextPassword: string) {
+export async function changePassword(
+  currentPassword: string,
+  nextPassword: string,
+) {
   const user = getFirebaseAuth().currentUser;
-  if (!user?.email) throw new Error('Sign in again to change your password.');
+  if (!user?.email) throw new Error("Sign in again to change your password.");
   try {
-    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, currentPassword));
+    await reauthenticateWithCredential(
+      user,
+      EmailAuthProvider.credential(user.email, currentPassword),
+    );
   } catch (error) {
-    const code = error && typeof error === 'object' && 'code' in error ? (error as { code?: string }).code : undefined;
-    if (code === 'auth/invalid-credential' || code === 'auth/wrong-password') throw new Error('Your current password is incorrect.');
-    throw new Error(firebaseErrorMessage(error, 'Could not verify your current password.'));
+    const code =
+      error && typeof error === "object" && "code" in error
+        ? (error as { code?: string }).code
+        : undefined;
+    if (code === "auth/invalid-credential" || code === "auth/wrong-password")
+      throw new Error("Your current password is incorrect.");
+    throw new Error(
+      firebaseErrorMessage(error, "Could not verify your current password."),
+    );
   }
   try {
     await updatePassword(user, nextPassword);
   } catch (error) {
-    throw new Error(firebaseErrorMessage(error, 'Could not update your password.'));
+    throw new Error(
+      firebaseErrorMessage(error, "Could not update your password."),
+    );
   }
 }

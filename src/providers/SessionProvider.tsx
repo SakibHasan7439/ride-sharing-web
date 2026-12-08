@@ -1,20 +1,20 @@
-'use client';
+"use client";
 
 /* eslint-disable react-hooks/set-state-in-effect -- these effects bind/unbind Firebase auth and RTDB subscriptions. */
-import { DEFAULT_CURRENCY } from '@/constants/ride';
-import { sendChatMessage, subscribeAllMessages } from '@/lib/firebase/messages';
+import { DEFAULT_CURRENCY } from "@/constants/ride";
+import { sendChatMessage, subscribeAllMessages } from "@/lib/firebase/messages";
 import {
   clearFindARide,
   subscribeFindARide,
   upsertFindARide,
-} from '@/lib/firebase/needs';
+} from "@/lib/firebase/needs";
 import {
   createRidePackage,
   isPackageJoinable,
   setPackageStatus,
   subscribePackages,
   updateRidePackage,
-} from '@/lib/firebase/packages';
+} from "@/lib/firebase/packages";
 import {
   acceptRideRequest,
   cancelRideRequest,
@@ -22,7 +22,7 @@ import {
   createRideRequest,
   rejectRideRequest,
   subscribeRequests,
-} from '@/lib/firebase/requests';
+} from "@/lib/firebase/requests";
 import {
   acceptSeatRequest,
   cancelOpenAsksForPackage,
@@ -31,7 +31,7 @@ import {
   createSeatRequest,
   rejectSeatRequest,
   subscribeSeatRequests,
-} from '@/lib/firebase/seatRequests';
+} from "@/lib/firebase/seatRequests";
 import {
   clearOnboardingDraft,
   findPublicProfile,
@@ -43,10 +43,10 @@ import {
   setUserProfile,
   subscribeAllUsers,
   subscribeUserProfile,
-} from '@/lib/firebase/users';
-import { matchPackages } from '@/lib/matching/scorePackage';
-import { useAuth } from '@/providers/AuthProvider';
-import type { Place } from '@/types/geo';
+} from "@/lib/firebase/users";
+import { matchPackages } from "@/lib/matching/scorePackage";
+import { useAuth } from "@/providers/AuthProvider";
+import type { Place } from "@/types/geo";
 import type {
   ChatMessage,
   ClockTime,
@@ -65,7 +65,7 @@ import type {
   VehicleInfo,
   VehicleType,
   Weekday,
-} from '@/types/ride';
+} from "@/types/ride";
 import {
   createContext,
   useCallback,
@@ -74,7 +74,7 @@ import {
   useMemo,
   useState,
   type ReactNode,
-} from 'react';
+} from "react";
 
 type PackageWriteInput = {
   from: Place;
@@ -117,7 +117,7 @@ type SessionContextValue = {
   role: UserRole | null;
   updateDraft: (patch: OnboardingDraft) => void;
   completeOnboarding: (
-    profile: Omit<UserProfile, 'onboardingComplete'>,
+    profile: Omit<UserProfile, "onboardingComplete">,
   ) => Promise<void>;
   createRequest: (input: {
     pickup: Place;
@@ -278,7 +278,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [user]);
 
   useEffect(() => {
-    if (!user || profile?.role !== 'passenger') {
+    if (!user || profile?.role !== "passenger") {
       setFindARide(null);
       return;
     }
@@ -300,7 +300,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const completeOnboarding = useCallback(
-    async (next: Omit<UserProfile, 'onboardingComplete'>) => {
+    async (next: Omit<UserProfile, "onboardingComplete">) => {
       const completed: UserProfile = { ...next, onboardingComplete: true };
       await setUserProfile(completed);
       if (user) {
@@ -319,8 +319,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       fare: number;
       currency?: string;
     }) => {
-      if (!profile || profile.role !== 'passenger') {
-        throw new Error('Only passengers can request a rider.');
+      if (!profile || profile.role !== "passenger") {
+        throw new Error("Only passengers can request a rider.");
       }
       try {
         return await createRideRequest({
@@ -331,16 +331,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           currency: input.currency ?? DEFAULT_CURRENCY,
         });
       } catch (error) {
-        const message =
-          error instanceof Error ? error.message : String(error);
-        if (message.toLowerCase().includes('permission')) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (message.toLowerCase().includes("permission")) {
           throw new Error(
-            'Firebase blocked this request. Publish database.rules.json in Realtime Database → Rules.',
+            "Firebase blocked this request. Publish database.rules.json in Realtime Database → Rules.",
           );
         }
         throw error instanceof Error
           ? error
-          : new Error('Could not create ride request.');
+          : new Error("Could not create ride request.");
       }
     },
     [profile],
@@ -348,7 +347,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const acceptRequest = useCallback(
     async (requestId: string) => {
-      if (!profile || profile.role !== 'driver') return;
+      if (!profile || profile.role !== "driver") return;
       await acceptRideRequest(requestId, profile);
     },
     [profile],
@@ -356,7 +355,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const rejectRequest = useCallback(
     async (requestId: string) => {
-      if (!profile || profile.role !== 'driver') return;
+      if (!profile || profile.role !== "driver") return;
       await rejectRideRequest(requestId);
     },
     [profile],
@@ -364,18 +363,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const confirmRequest = useCallback(
     async (requestId: string) => {
-      if (!profile || profile.role !== 'passenger') {
-        throw new Error('Only passengers can confirm a ride.');
+      if (!profile || profile.role !== "passenger") {
+        throw new Error("Only passengers can confirm a ride.");
       }
       const confirmed = await confirmRideRequest(requestId, profile.uid);
       if (!confirmed) {
-        throw new Error('Ride is not ready to confirm yet.');
+        throw new Error("Ride is not ready to confirm yet.");
       }
       await sendChatMessage({
         requestId,
-        senderRole: 'driver',
-        senderName: confirmed.driverName ?? 'Driver',
-        text: 'Hi! I accepted your ride. See you at pickup.',
+        senderRole: "driver",
+        senderName: confirmed.driverName ?? "Driver",
+        text: "Hi! I accepted your ride. See you at pickup.",
       });
     },
     [profile],
@@ -425,14 +424,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const createPackage = useCallback(
     async (input: PackageWriteInput) => {
-      if (!profile || profile.role !== 'driver') {
-        throw new Error('Only riders can post packages.');
+      if (!profile || profile.role !== "driver") {
+        throw new Error("Only riders can post packages.");
       }
       return createRidePackage({
         rider: profile,
         ...input,
         startsAt: input.startsAt,
-        status: 'live',
+        status: "live",
       });
     },
     [profile],
@@ -440,8 +439,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const updatePackage = useCallback(
     async (packageId: string, input: PackageWriteInput) => {
-      if (!profile || profile.role !== 'driver') {
-        throw new Error('Only riders can edit packages.');
+      if (!profile || profile.role !== "driver") {
+        throw new Error("Only riders can edit packages.");
       }
       return updateRidePackage(packageId, profile.uid, {
         ...input,
@@ -454,26 +453,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const pausePackage = useCallback(
     async (packageId: string) => {
-      if (!profile || profile.role !== 'driver') return;
+      if (!profile || profile.role !== "driver") return;
       await cancelOpenAsksForPackage(packageId, profile.uid);
-      await setPackageStatus(packageId, profile.uid, 'paused');
+      await setPackageStatus(packageId, profile.uid, "paused");
     },
     [profile],
   );
 
   const resumePackage = useCallback(
     async (packageId: string) => {
-      if (!profile || profile.role !== 'driver') return;
-      await setPackageStatus(packageId, profile.uid, 'live');
+      if (!profile || profile.role !== "driver") return;
+      await setPackageStatus(packageId, profile.uid, "live");
     },
     [profile],
   );
 
   const endPackage = useCallback(
     async (packageId: string) => {
-      if (!profile || profile.role !== 'driver') return;
+      if (!profile || profile.role !== "driver") return;
       await cancelOpenAsksForPackage(packageId, profile.uid);
-      await setPackageStatus(packageId, profile.uid, 'ended');
+      await setPackageStatus(packageId, profile.uid, "ended");
     },
     [profile],
   );
@@ -485,8 +484,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       leaveAround: ClockTime;
       weekdays: Weekday[];
     }) => {
-      if (!profile || profile.role !== 'passenger') {
-        throw new Error('Only passengers can save Find a ride.');
+      if (!profile || profile.role !== "passenger") {
+        throw new Error("Only passengers can save Find a ride.");
       }
       return upsertFindARide({
         passengerId: profile.uid,
@@ -497,30 +496,30 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const clearNeed = useCallback(async () => {
-    if (!profile || profile.role !== 'passenger') return;
+    if (!profile || profile.role !== "passenger") return;
     await clearFindARide(profile.uid);
     setFindARide(null);
   }, [profile]);
 
   const askToJoin = useCallback(
     async (packageId: string) => {
-      if (!profile || profile.role !== 'passenger') {
-        throw new Error('Only passengers can ask to join.');
+      if (!profile || profile.role !== "passenger") {
+        throw new Error("Only passengers can ask to join.");
       }
       // One pending ask at a time; confirmed joins still block another ask.
       const busy = seatRequests.some(
         (s) =>
           s.passengerId === profile.uid &&
-          ['open', 'accepted_by_driver', 'confirmed'].includes(s.status),
+          ["open", "accepted_by_driver", "confirmed"].includes(s.status),
       );
       if (busy) {
         throw new Error(
-          'Finish or cancel your current ask before joining another package.',
+          "Finish or cancel your current ask before joining another package.",
         );
       }
       const pkg = packages.find((p) => p.id === packageId);
       if (!pkg || !isPackageJoinable(pkg)) {
-        throw new Error('This package is not available.');
+        throw new Error("This package is not available.");
       }
       return createSeatRequest({ passenger: profile, pkg });
     },
@@ -529,12 +528,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const acceptSeatAsk = useCallback(
     async (requestId: string) => {
-      if (!profile || profile.role !== 'driver') {
-        throw new Error('Only riders can accept.');
+      if (!profile || profile.role !== "driver") {
+        throw new Error("Only riders can accept.");
       }
       const ok = await acceptSeatRequest(requestId, profile.uid);
       if (!ok) {
-        throw new Error('Could not accept — no seats left or ask changed.');
+        throw new Error("Could not accept — no seats left or ask changed.");
       }
     },
     [profile],
@@ -542,7 +541,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const rejectSeatAsk = useCallback(
     async (requestId: string) => {
-      if (!profile || profile.role !== 'driver') return;
+      if (!profile || profile.role !== "driver") return;
       await rejectSeatRequest(requestId, profile.uid);
     },
     [profile],
@@ -550,18 +549,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const confirmSeatAsk = useCallback(
     async (requestId: string) => {
-      if (!profile || profile.role !== 'passenger') {
-        throw new Error('Only passengers can confirm.');
+      if (!profile || profile.role !== "passenger") {
+        throw new Error("Only passengers can confirm.");
       }
       const confirmed = await confirmSeatRequest(requestId, profile.uid);
       if (!confirmed) {
-        throw new Error('Ask is not ready to confirm yet.');
+        throw new Error("Ask is not ready to confirm yet.");
       }
       await sendChatMessage({
         requestId,
-        senderRole: 'passenger',
+        senderRole: "passenger",
         senderName: profile.fullName,
-        text: 'Confirmed — looking forward to our rides.',
+        text: "Confirmed — looking forward to our rides.",
       });
     },
     [profile],
@@ -576,37 +575,35 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const nearbyDrivers = useMemo(() => {
-    return users
-      .filter((u) => u.uid !== profile?.uid)
-      .map(profileToNearbyRider)
-      .filter((rider): rider is NearbyRider => rider != null)
-      // No live location exists, so order by stored reputation instead of a fabricated ETA.
-      .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.trips - a.trips);
+    return (
+      users
+        .filter((u) => u.uid !== profile?.uid)
+        .map(profileToNearbyRider)
+        .filter((rider): rider is NearbyRider => rider != null)
+        // No live location exists, so order by stored reputation instead of a fabricated ETA.
+        .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.trips - a.trips)
+    );
   }, [users, profile?.uid]);
 
   const myActiveRequest = useMemo(() => {
     if (!profile) return null;
-    const activeStatuses = new Set([
-      'open',
-      'accepted_by_driver',
-      'confirmed',
-    ]);
+    const activeStatuses = new Set(["open", "accepted_by_driver", "confirmed"]);
     return (
       requests.find((r) => {
         if (!activeStatuses.has(r.status)) return false;
-        if (profile.role === 'passenger') return r.passengerId === profile.uid;
+        if (profile.role === "passenger") return r.passengerId === profile.uid;
         return r.driverId === profile.uid;
       }) ?? null
     );
   }, [profile, requests]);
 
   const openRequests = useMemo(
-    () => requests.filter((r) => r.status === 'open'),
+    () => requests.filter((r) => r.status === "open"),
     [requests],
   );
 
   const myPackages = useMemo(() => {
-    if (!profile || profile.role !== 'driver') return [];
+    if (!profile || profile.role !== "driver") return [];
     return packages.filter((p) => p.riderId === profile.uid);
   }, [packages, profile]);
 
@@ -620,25 +617,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [findARide, packages, users]);
 
   const openSeatRequests = useMemo(() => {
-    if (!profile || profile.role !== 'driver') return [];
+    if (!profile || profile.role !== "driver") return [];
     return seatRequests.filter(
-      (s) => s.riderId === profile.uid && s.status === 'open',
+      (s) => s.riderId === profile.uid && s.status === "open",
     );
   }, [seatRequests, profile]);
 
   const pendingSeatRequests = useMemo(() => {
-    if (!profile || profile.role !== 'driver') return [];
+    if (!profile || profile.role !== "driver") return [];
     return seatRequests.filter(
       (s) =>
         s.riderId === profile.uid &&
-        (s.status === 'open' || s.status === 'accepted_by_driver'),
+        (s.status === "open" || s.status === "accepted_by_driver"),
     );
   }, [seatRequests, profile]);
 
   const mineSeat = useCallback(
     (s: SeatRequest) => {
       if (!profile) return false;
-      if (profile.role === 'passenger') return s.passengerId === profile.uid;
+      if (profile.role === "passenger") return s.passengerId === profile.uid;
       return s.riderId === profile.uid;
     },
     [profile],
@@ -647,17 +644,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const myConfirmedSeatRequest = useMemo(() => {
     if (!profile) return null;
     return (
-      seatRequests.find((s) => s.status === 'confirmed' && mineSeat(s)) ?? null
+      seatRequests.find((s) => s.status === "confirmed" && mineSeat(s)) ?? null
     );
   }, [seatRequests, profile, mineSeat]);
 
   const myPendingSeatAsk = useMemo(() => {
-    if (!profile || profile.role !== 'passenger') return null;
+    if (!profile || profile.role !== "passenger") return null;
     return (
       seatRequests.find(
         (s) =>
           s.passengerId === profile.uid &&
-          (s.status === 'open' || s.status === 'accepted_by_driver'),
+          (s.status === "open" || s.status === "accepted_by_driver"),
       ) ?? null
     );
   }, [seatRequests, profile]);
@@ -667,25 +664,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!profile) return null;
     const mine = seatRequests.filter(mineSeat);
     return (
-      mine.find((s) => s.status === 'confirmed') ??
-      mine.find((s) => s.status === 'accepted_by_driver') ??
-      mine.find((s) => s.status === 'open') ??
+      mine.find((s) => s.status === "confirmed") ??
+      mine.find((s) => s.status === "accepted_by_driver") ??
+      mine.find((s) => s.status === "open") ??
       null
     );
   }, [seatRequests, profile, mineSeat]);
 
   /** Flip expired live packages to ended for the owning rider (+ cascade asks). */
   useEffect(() => {
-    if (!profile || profile.role !== 'driver') return;
+    if (!profile || profile.role !== "driver") return;
     const now = Date.now();
     const expired = myPackages.filter(
-      (p) => p.status === 'live' && p.endsAt < now,
+      (p) => p.status === "live" && p.endsAt < now,
     );
     if (expired.length === 0) return;
     void Promise.all(
       expired.map(async (p) => {
         await cancelOpenAsksForPackage(p.id, profile.uid);
-        await setPackageStatus(p.id, profile.uid, 'ended');
+        await setPackageStatus(p.id, profile.uid, "ended");
       }),
     );
   }, [profile, myPackages]);
@@ -801,7 +798,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 export function useSession() {
   const context = useContext(SessionContext);
   if (!context) {
-    throw new Error('useSession must be used within SessionProvider');
+    throw new Error("useSession must be used within SessionProvider");
   }
   return context;
 }

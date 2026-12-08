@@ -1,20 +1,20 @@
-'use client';
+"use client";
 
-import { getRealtimeDatabase } from '@/lib/firebase/client';
-import { newSeatRequestId } from '@/lib/firebase/ids';
+import { getRealtimeDatabase } from "@/lib/firebase/client";
+import { newSeatRequestId } from "@/lib/firebase/ids";
 import {
   adjustPackageSeats,
   getRidePackage,
   isPackageJoinable,
-} from '@/lib/firebase/packages';
-import { stripUndefined } from '@/lib/firebase/sanitize';
-import { shortPlaceLabel } from '@/lib/packages/labels';
+} from "@/lib/firebase/packages";
+import { stripUndefined } from "@/lib/firebase/sanitize";
+import { shortPlaceLabel } from "@/lib/packages/labels";
 import type {
   RidePackage,
   RideRequestStatus,
   SeatRequest,
   UserProfile,
-} from '@/types/ride';
+} from "@/types/ride";
 import {
   get,
   onValue,
@@ -22,14 +22,14 @@ import {
   runTransaction,
   set,
   type Unsubscribe,
-} from 'firebase/database';
+} from "firebase/database";
 
 function seatRef(id: string) {
   return ref(getRealtimeDatabase(), `seatRequests/${id}`);
 }
 
 function parseSeatRequests(value: unknown): SeatRequest[] {
-  if (!value || typeof value !== 'object') return [];
+  if (!value || typeof value !== "object") return [];
   return Object.values(value as Record<string, SeatRequest>).sort(
     (a, b) => b.createdAt - a.createdAt,
   );
@@ -38,7 +38,7 @@ function parseSeatRequests(value: unknown): SeatRequest[] {
 export function subscribeSeatRequests(
   onChange: (requests: SeatRequest[]) => void,
 ): Unsubscribe {
-  return onValue(ref(getRealtimeDatabase(), 'seatRequests'), (snap) => {
+  return onValue(ref(getRealtimeDatabase(), "seatRequests"), (snap) => {
     onChange(snap.exists() ? parseSeatRequests(snap.val()) : []);
   });
 }
@@ -49,7 +49,7 @@ export async function createSeatRequest(input: {
 }): Promise<SeatRequest> {
   const fresh = await getRidePackage(input.pkg.id);
   if (!fresh || !isPackageJoinable(fresh)) {
-    throw new Error('This package is no longer available.');
+    throw new Error("This package is no longer available.");
   }
   const request: SeatRequest = {
     id: newSeatRequestId(),
@@ -62,7 +62,7 @@ export async function createSeatRequest(input: {
     toLabel: shortPlaceLabel(fresh.to),
     pricePerWeek: fresh.pricePerWeek,
     currency: fresh.currency,
-    status: 'open',
+    status: "open",
     createdAt: Date.now(),
   };
   await set(seatRef(request.id), stripUndefined(request));
@@ -77,7 +77,7 @@ async function transitionSeatStatus(
 ): Promise<SeatRequest | null> {
   const allowed = new Set(Array.isArray(from) ? from : [from]);
   const result = await runTransaction(seatRef(requestId), (current) => {
-    if (!current || typeof current !== 'object') return current;
+    if (!current || typeof current !== "object") return current;
     const seat = current as SeatRequest;
     if (!allowed.has(seat.status) || !assertActor(seat)) {
       return;
@@ -99,17 +99,17 @@ export async function acceptSeatRequest(
   const snap = await get(seatRef(requestId));
   if (!snap.exists()) return false;
   const current = snap.val() as SeatRequest;
-  if (current.status !== 'open' || current.riderId !== riderUid) return false;
+  if (current.status !== "open" || current.riderId !== riderUid) return false;
 
   const reserved = await adjustPackageSeats(current.packageId, -1);
   if (!reserved) {
-    throw new Error('No seats left on this package.');
+    throw new Error("No seats left on this package.");
   }
 
   const accepted = await transitionSeatStatus(
     requestId,
-    'open',
-    'accepted_by_driver',
+    "open",
+    "accepted_by_driver",
     (s) => s.riderId === riderUid,
   );
 
@@ -127,8 +127,8 @@ export async function rejectSeatRequest(
 ): Promise<void> {
   await transitionSeatStatus(
     requestId,
-    'open',
-    'rejected',
+    "open",
+    "rejected",
     (s) => s.riderId === riderUid,
   );
 }
@@ -142,8 +142,8 @@ export async function confirmSeatRequest(
 ): Promise<SeatRequest | null> {
   return transitionSeatStatus(
     requestId,
-    'accepted_by_driver',
-    'confirmed',
+    "accepted_by_driver",
+    "confirmed",
     (s) => s.passengerId === passengerUid,
   );
 }
@@ -163,9 +163,9 @@ export async function cancelSeatRequest(
 
   const previous = current.status;
   if (
-    previous !== 'open' &&
-    previous !== 'accepted_by_driver' &&
-    previous !== 'confirmed'
+    previous !== "open" &&
+    previous !== "accepted_by_driver" &&
+    previous !== "confirmed"
   ) {
     return;
   }
@@ -173,12 +173,12 @@ export async function cancelSeatRequest(
   const cancelled = await transitionSeatStatus(
     requestId,
     [previous],
-    'cancelled',
+    "cancelled",
     (s) => s.passengerId === uid || s.riderId === uid,
   );
   if (!cancelled) return;
 
-  if (previous === 'accepted_by_driver' || previous === 'confirmed') {
+  if (previous === "accepted_by_driver" || previous === "confirmed") {
     await adjustPackageSeats(current.packageId, 1);
   }
 }
@@ -188,18 +188,18 @@ export async function cancelOpenAsksForPackage(
   packageId: string,
   riderUid: string,
 ): Promise<void> {
-  const snap = await get(ref(getRealtimeDatabase(), 'seatRequests'));
+  const snap = await get(ref(getRealtimeDatabase(), "seatRequests"));
   if (!snap.exists()) return;
   const all = parseSeatRequests(snap.val());
   const targets = all.filter(
     (s) =>
       s.packageId === packageId &&
       s.riderId === riderUid &&
-      (s.status === 'open' || s.status === 'accepted_by_driver'),
+      (s.status === "open" || s.status === "accepted_by_driver"),
   );
 
   for (const ask of targets) {
-    if (ask.status === 'accepted_by_driver') {
+    if (ask.status === "accepted_by_driver") {
       await cancelSeatRequest(ask.id, riderUid);
     } else {
       await rejectSeatRequest(ask.id, riderUid);

@@ -1,4 +1,4 @@
-import type { ClockTime } from '@/types/ride';
+import type { ClockTime } from "@/types/ride";
 
 /** Parse HH:mm into a Date on a fixed day (for native pickers). */
 export function clockToDate(time: string, base = new Date()): Date {
@@ -17,25 +17,25 @@ export function clockToDate(time: string, base = new Date()): Date {
 
 /** Format a Date as HH:mm ClockTime. */
 export function dateToClock(date: Date): ClockTime {
-  const hours = String(date.getHours()).padStart(2, '0');
-  const minutes = String(date.getMinutes()).padStart(2, '0');
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
   return `${hours}:${minutes}`;
 }
 
 export const MORNING_TIME_PRESETS: ClockTime[] = [
-  '07:00',
-  '07:30',
-  '08:00',
-  '08:30',
-  '09:00',
-  '09:30',
+  "07:00",
+  "07:30",
+  "08:00",
+  "08:30",
+  "09:00",
+  "09:30",
 ];
 
 export const EVENING_TIME_PRESETS: ClockTime[] = [
-  '17:00',
-  '17:30',
-  '18:00',
-  '18:30',
-  '19:00',
-  '19:30',
+  "17:00",
+  "17:30",
+  "18:00",
+  "18:30",
+  "19:00",
+  "19:30",
 ];

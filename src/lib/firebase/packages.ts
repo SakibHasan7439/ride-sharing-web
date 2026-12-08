@@ -1,10 +1,10 @@
-'use client';
+"use client";
 
-import { getRealtimeDatabase } from '@/lib/firebase/client';
-import { newPackageId } from '@/lib/firebase/ids';
-import { stripUndefined } from '@/lib/firebase/sanitize';
-import { packageEndsAt } from '@/lib/packages/labels';
-import type { Place } from '@/types/geo';
+import { getRealtimeDatabase } from "@/lib/firebase/client";
+import { newPackageId } from "@/lib/firebase/ids";
+import { stripUndefined } from "@/lib/firebase/sanitize";
+import { packageEndsAt } from "@/lib/packages/labels";
+import type { Place } from "@/types/geo";
 import type {
   ClockTime,
   PackageLength,
@@ -14,7 +14,7 @@ import type {
   UserProfile,
   VehicleType,
   Weekday,
-} from '@/types/ride';
+} from "@/types/ride";
 import {
   get,
   onValue,
@@ -24,14 +24,14 @@ import {
   set,
   update,
   type Unsubscribe,
-} from 'firebase/database';
+} from "firebase/database";
 
 function packageRef(id: string) {
   return ref(getRealtimeDatabase(), `packages/${id}`);
 }
 
 function parsePackages(value: unknown): RidePackage[] {
-  if (!value || typeof value !== 'object') return [];
+  if (!value || typeof value !== "object") return [];
   return Object.values(value as Record<string, RidePackage>).sort(
     (a, b) => b.createdAt - a.createdAt,
   );
@@ -40,7 +40,7 @@ function parsePackages(value: unknown): RidePackage[] {
 export function subscribePackages(
   onChange: (packages: RidePackage[]) => void,
 ): Unsubscribe {
-  return onValue(ref(getRealtimeDatabase(), 'packages'), (snap) => {
+  return onValue(ref(getRealtimeDatabase(), "packages"), (snap) => {
     onChange(snap.exists() ? parsePackages(snap.val()) : []);
   });
 }
@@ -66,7 +66,7 @@ export async function createRidePackage(
 ): Promise<RidePackage> {
   const now = Date.now();
   const startsAt = input.startsAt ?? now;
-  const vehicleType: VehicleType = input.rider.vehicleType ?? 'car';
+  const vehicleType: VehicleType = input.rider.vehicleType ?? "car";
   const pkg: RidePackage = {
     id: newPackageId(),
     riderId: input.rider.uid,
@@ -80,10 +80,10 @@ export async function createRidePackage(
     weekdays: input.weekdays,
     packageLength: input.packageLength,
     pricePerWeek: input.pricePerWeek,
-    currency: input.currency ?? '৳',
+    currency: input.currency ?? "৳",
     seats: input.seats,
     seatsLeft: input.seats,
-    status: input.status ?? 'live',
+    status: input.status ?? "live",
     startsAt,
     endsAt: packageEndsAt(startsAt, input.packageLength),
     createdAt: now,
@@ -99,20 +99,20 @@ export async function updateRidePackage(
   patch: Partial<
     Pick<
       RidePackage,
-      | 'from'
-      | 'to'
-      | 'tripType'
-      | 'goingTime'
-      | 'comingTime'
-      | 'weekdays'
-      | 'packageLength'
-      | 'pricePerWeek'
-      | 'currency'
-      | 'seats'
-      | 'seatsLeft'
-      | 'status'
-      | 'startsAt'
-      | 'endsAt'
+      | "from"
+      | "to"
+      | "tripType"
+      | "goingTime"
+      | "comingTime"
+      | "weekdays"
+      | "packageLength"
+      | "pricePerWeek"
+      | "currency"
+      | "seats"
+      | "seatsLeft"
+      | "status"
+      | "startsAt"
+      | "endsAt"
     >
   >,
 ): Promise<RidePackage | null> {
@@ -178,7 +178,7 @@ export async function adjustPackageSeats(
   delta: -1 | 1,
 ): Promise<boolean> {
   const result = await runTransaction(packageRef(packageId), (current) => {
-    if (!current || typeof current !== 'object') return current;
+    if (!current || typeof current !== "object") return current;
     const pkg = current as RidePackage;
     const seats = Number(pkg.seats) || 0;
     const seatsLeft = Number(pkg.seatsLeft) || 0;
@@ -186,7 +186,7 @@ export async function adjustPackageSeats(
     if (nextLeft < 0 || nextLeft > seats) {
       return;
     }
-    if (pkg.status !== 'live' && delta === -1) {
+    if (pkg.status !== "live" && delta === -1) {
       return;
     }
     return {
@@ -199,17 +199,21 @@ export async function adjustPackageSeats(
   return Boolean(result.committed && result.snapshot.exists());
 }
 
-export async function decrementPackageSeat(packageId: string): Promise<boolean> {
+export async function decrementPackageSeat(
+  packageId: string,
+): Promise<boolean> {
   return adjustPackageSeats(packageId, -1);
 }
 
-export async function incrementPackageSeat(packageId: string): Promise<boolean> {
+export async function incrementPackageSeat(
+  packageId: string,
+): Promise<boolean> {
   return adjustPackageSeats(packageId, 1);
 }
 
 /** True when a passenger can still ask to join. */
 export function isPackageJoinable(pkg: RidePackage, now = Date.now()): boolean {
-  return pkg.status === 'live' && pkg.seatsLeft > 0 && pkg.endsAt >= now;
+  return pkg.status === "live" && pkg.seatsLeft > 0 && pkg.endsAt >= now;
 }
 
 export async function getRidePackage(

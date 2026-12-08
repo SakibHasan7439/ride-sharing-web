@@ -5,7 +5,7 @@
  */
 type SeenMap = Record<string, number>;
 
-const PREFIX = 'jatriya.chat.lastSeen.v1.';
+const PREFIX = "jatriya.chat.lastSeen.v1.";
 const EMPTY: SeenMap = Object.freeze({}) as SeenMap;
 const listeners = new Set<() => void>();
 let cache: { key: string; raw: string | null; value: SeenMap } | null = null;
@@ -15,7 +15,7 @@ function storageKey(uid: string) {
 }
 
 export function readSeen(uid: string | undefined): SeenMap {
-  if (!uid || typeof window === 'undefined') return EMPTY;
+  if (!uid || typeof window === "undefined") return EMPTY;
   const key = storageKey(uid);
   let raw: string | null = null;
   try {
@@ -27,8 +27,12 @@ export function readSeen(uid: string | undefined): SeenMap {
   let value: SeenMap = EMPTY;
   try {
     const parsed = raw ? (JSON.parse(raw) as unknown) : null;
-    if (parsed && typeof parsed === 'object') {
-      value = Object.fromEntries(Object.entries(parsed as Record<string, unknown>).filter((entry): entry is [string, number] => typeof entry[1] === 'number'));
+    if (parsed && typeof parsed === "object") {
+      value = Object.fromEntries(
+        Object.entries(parsed as Record<string, unknown>).filter(
+          (entry): entry is [string, number] => typeof entry[1] === "number",
+        ),
+      );
     }
   } catch {
     value = EMPTY;
@@ -41,7 +45,10 @@ export function markThreadSeen(uid: string, threadId: string, at: number) {
   const current = readSeen(uid);
   if ((current[threadId] ?? 0) >= at) return;
   try {
-    window.localStorage.setItem(storageKey(uid), JSON.stringify({ ...current, [threadId]: at }));
+    window.localStorage.setItem(
+      storageKey(uid),
+      JSON.stringify({ ...current, [threadId]: at }),
+    );
   } catch {
     return;
   }
@@ -50,10 +57,10 @@ export function markThreadSeen(uid: string, threadId: string, at: number) {
 
 export function subscribeSeen(listener: () => void) {
   listeners.add(listener);
-  window.addEventListener('storage', listener);
+  window.addEventListener("storage", listener);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener('storage', listener);
+    window.removeEventListener("storage", listener);
   };
 }
 
